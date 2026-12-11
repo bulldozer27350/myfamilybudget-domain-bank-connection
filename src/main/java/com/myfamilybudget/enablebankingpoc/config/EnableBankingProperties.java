@@ -1,0 +1,42 @@
+package com.myfamilybudget.enablebankingpoc.config;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/**
+ * Identifiants de l'application Enable Banking de l'utilisateur.
+ * Renseignes via les proprietes "enablebanking.application-id" /
+ * "enablebanking.private-key-path" (ou les variables d'environnement
+ * ENABLEBANKING_APPLICATION_ID / ENABLEBANKING_PRIVATE_KEY_PATH).
+ */
+@ConfigurationProperties(prefix = "enablebanking")
+public class EnableBankingProperties {
+
+    /**
+     * Identifiant de l'application, tel qu'affiche dans le Control Panel
+     * Enable Banking (champ "kid" du JWT).
+     */
+    private String applicationId;
+
+    /**
+     * Chemin absolu vers le fichier .pem de la cle privee associee a
+     * l'application (celle generee/telechargee lors de l'enregistrement
+     * de l'application).
+     */
+    private String privateKeyPath;
+
+    public String getApplicationId() {
+        return applicationId;
+    }
+
+    public void setApplicationId(String applicationId) {
+        this.applicationId = applicationId;
+    }
+
+    public String getPrivateKeyPath() {
+        return privateKeyPath;
+    }
+
+    public void setPrivateKeyPath(String privateKeyPath) {
+        this.privateKeyPath = privateKeyPath;
+    }
+}

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Enable Banking - POC MyFamilyBudget</title>
+<style>
+  body { font-family: sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; }
+  h1 { font-size: 1.3rem; }
+  button { padding: 8px 16px; font-size: 1rem; cursor: pointer; }
+  pre { background: #f4f4f4; padding: 12px; white-space: pre-wrap; word-break: break-word; border-radius: 4px; }
+  .status-ok { color: #1a7f37; }
+  .status-ko { color: #b42318; }
+</style>
+</head>
+<body>
+  <h1>Enable Banking - POC de connexion (MyFamilyBudget)</h1>
+  <p>
+    Etape 1 : verifier que l'application arrive a s'authentifier aupres
+    d'Enable Banking (generation du JWT + appel en lecture seule a
+    <code>GET /application</code>). Aucune donnee bancaire n'est touchee
+    a cette etape.
+  </p>
+
+  <button id="test-btn">Tester la connexion</button>
+  <p id="status"></p>
+  <pre id="result">Resultat ici...</pre>
+
+  <script>
+    const button = document.getElementById('test-btn');
+    const status = document.getElementById('status');
+    const result = document.getElementById('result');
+
+    button.addEventListener('click', async () => {
+      status.textContent = '';
+      status.className = '';
+      result.textContent = 'Appel en cours...';
+
+      try {
+        const response = await fetch('/api/enable-banking/test-connection');
+        const text = await response.text();
+
+        if (response.ok) {
+          status.textContent = 'OK (HTTP ' + response.status + ')';
+          status.className = 'status-ok';
+        } else {
+          status.textContent = 'Echec (HTTP ' + response.status + ')';
+          status.className = 'status-ko';
+        }
+
+        result.textContent = text;
+      } catch (err) {
+        status.textContent = 'Erreur reseau';
+        status.className = 'status-ko';
+        result.textContent = String(err);
+      }
+    });
+  </script>
+</body>
+</html>
