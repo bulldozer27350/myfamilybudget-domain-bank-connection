@@ -63,11 +63,51 @@ Puis ouvrir `http://localhost:8080` dans un navigateur et cliquer sur
   configuration manque). Dans les deux cas, ce message est ce qu'il faut
   remonter pour la correction suivante.
 
+## Etape 2 : consentement bancaire complet
+
+Une fois l'etape 1 validee, l'etape 2 ajoute le flux de consentement
+bancaire : liste des banques, redirection vers la banque, retour via un
+callback en loopback, puis recuperation des transactions.
+
+**Prealable obligatoire** : dans le Control Panel Enable Banking, ajouter
+`http://127.0.0.1:8080/callback` (ou l'URL correspondant a
+`ENABLEBANKING_REDIRECT_URL` si vous la surchargez) a la liste blanche des
+URL de redirection de votre application. Sans cette etape, Enable Banking
+refusera la demande d'autorisation.
+
+Le callback est expose par ce meme serveur Spring (port 8080) : pas de
+second serveur HTTP a gerer, c'est le choix le plus simple puisque
+l'application tourne deja en local a ce moment-la.
+
+### Deroule dans l'IHM (`http://localhost:8080`)
+
+1. Indiquer le pays (FR par defaut) et cliquer sur "Lister les banques"
+   (`GET /api/enable-banking/banks`) pour retrouver le nom exact tel que
+   connu par Enable Banking (utile notamment pour une banque ayant change
+   de nom, ex. CCF anciennement HSBC France).
+2. Choisir la banque dans la liste deroulante (ou saisir son nom
+   manuellement) puis cliquer sur "Connecter ce compte"
+   (`POST /api/enable-banking/consent/start`) : redirection vers la page
+   d'authentification de la banque.
+3. Apres authentification et consentement cote banque, retour automatique
+   sur `GET /callback`, qui echange le code recu contre une session
+   (`POST /sessions`) puis recupere les transactions du premier compte
+   autorise (`GET /accounts/{uid}/transactions`). La page affichee est le
+   resultat final : succes (transactions en JSON brut) ou erreur
+   explicite.
+
+### Point d'attention
+
+Les echanges avec `/auth`, `/sessions` et `/accounts/{uid}/transactions`
+suivent la documentation Enable Banking, mais n'ont pas pu etre executes
+reellement avant livraison (pas d'acces reseau vers Enable Banking dans
+l'environnement de preparation de ce patch). Les reponses de chaque appel
+sont affichees brutes sur la page de callback pour faciliter l'ajustement
+si un champ different de ce qui est documente officiellement.
+
 ## Et apres ?
 
-Une fois cette premiere brique validee (authentification OK), l'etape
-suivante ajoutera le flux de consentement bancaire complet (liste des
-banques, redirection, callback en loopback, recuperation des comptes puis
-des transactions). Cette IHM de test sera retiree une fois l'ensemble
-valide de bout en bout ; MFB consommera alors ce depot via les API qu'il
-exposera.
+Une fois l'etape 2 validee de bout en bout (transactions effectivement
+recuperees), cette IHM de test sera retiree ; les fonctionnalites
+deviendront des API exposees par cette brique, consommees par l'IHM
+definitive de MFB.

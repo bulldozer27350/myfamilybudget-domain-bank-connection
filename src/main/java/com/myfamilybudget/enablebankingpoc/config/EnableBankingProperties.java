@@ -24,6 +24,14 @@ public class EnableBankingProperties {
      */
     private String privateKeyPath;
 
+    /**
+     * URL de redirection en loopback declaree dans le Control Panel Enable
+     * Banking (liste blanche), utilisee pour le flux de consentement
+     * bancaire. Doit correspondre EXACTEMENT a celle enregistree cote
+     * Enable Banking, port compris.
+     */
+    private String redirectUrl;
+
     public String getApplicationId() {
         return applicationId;
     }
@@ -38,5 +46,13 @@ public class EnableBankingProperties {
 
     public void setPrivateKeyPath(String privateKeyPath) {
         this.privateKeyPath = privateKeyPath;
+    }
+
+    public String getRedirectUrl() {
+        return redirectUrl;
+    }
+
+    public void setRedirectUrl(String redirectUrl) {
+        this.redirectUrl = redirectUrl;
     }
 }

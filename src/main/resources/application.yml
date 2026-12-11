@@ -4,6 +4,9 @@ server:
 enablebanking:
   application-id: ${ENABLEBANKING_APPLICATION_ID:}
   private-key-path: ${ENABLEBANKING_PRIVATE_KEY_PATH:}
+  # Doit correspondre EXACTEMENT a l'URL de redirection declaree en liste
+  # blanche dans le Control Panel Enable Banking (port compris).
+  redirect-url: ${ENABLEBANKING_REDIRECT_URL:http://127.0.0.1:8080/callback}
 
 logging:
   level:

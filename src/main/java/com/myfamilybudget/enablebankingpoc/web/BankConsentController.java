@@ -1,0 +1,149 @@
+package com.myfamilybudget.enablebankingpoc.web;
+
+import com.myfamilybudget.enablebankingpoc.config.EnableBankingProperties;
+import com.myfamilybudget.enablebankingpoc.service.EnableBankingApiException;
+import com.myfamilybudget.enablebankingpoc.service.EnableBankingClient;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
+
+/**
+ * Etape 2 du POC : flux de consentement bancaire complet, via redirection
+ * en loopback (pas d'URL publique necessaire).
+ *
+ * Le callback (/callback) est expose directement par ce meme serveur
+ * Spring/Tomcat (port 8080 par defaut) plutot que par un serveur HTTP
+ * dedie : c'est l'option la plus simple puisque l'application tourne deja
+ * en local sur ce port au moment ou l'utilisateur revient de sa banque.
+ *
+ * Important : l'URL de callback (enablebanking.redirect-url, par defaut
+ * http://127.0.0.1:8080/callback) doit etre enregistree a l'identique
+ * (port compris) dans la liste blanche du Control Panel Enable Banking
+ * AVANT de demarrer un consentement.
+ *
+ * Limite assumee pour ce POC (usage local mono-utilisateur) : un seul
+ * consentement "en cours" a la fois, l'etat (state) de la derniere
+ * demande est garde en memoire le temps de l'aller-retour vers la banque.
+ */
+@RestController
+public class BankConsentController {
+
+    private final EnableBankingClient client;
+    private final EnableBankingProperties properties;
+
+    private volatile String pendingState;
+
+    public BankConsentController(EnableBankingClient client, EnableBankingProperties properties) {
+        this.client = client;
+        this.properties = properties;
+    }
+
+    @GetMapping(value = "/api/enable-banking/banks", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<String> listBanks(@RequestParam(defaultValue = "FR") String country) {
+        try {
+            return ResponseEntity.ok(client.listAspsps(country));
+        } catch (EnableBankingApiException e) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(errorJson(e.getMessage()));
+        }
+    }
+
+    @PostMapping(value = "/api/enable-banking/consent/start", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<String> startConsent(
+            @RequestParam String aspspName,
+            @RequestParam(defaultValue = "FR") String aspspCountry) {
+
+        if (properties.getRedirectUrl() == null || properties.getRedirectUrl().isBlank()) {
+            return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED)
+                    .body(errorJson("enablebanking.redirect-url (ou ENABLEBANKING_REDIRECT_URL) n'est pas renseigne"));
+        }
+
+        String state = UUID.randomUUID().toString();
+        this.pendingState = state;
+
+        try {
+            String authorizationUrl = client.startAuthorization(
+                    aspspName, aspspCountry, state, properties.getRedirectUrl());
+            return ResponseEntity.ok("{\"url\": \"" + escapeJson(authorizationUrl) + "\"}");
+        } catch (EnableBankingApiException e) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(errorJson(e.getMessage()));
+        }
+    }
+
+    @GetMapping(value = "/callback", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> handleCallback(
+            @RequestParam(required = false) String code,
+            @RequestParam(required = false) String state,
+            @RequestParam(required = false) String error,
+            @RequestParam(required = false, name = "error_description") String errorDescription) {
+
+        if (error != null) {
+            return ResponseEntity.ok(renderPage("Consentement refuse ou annule",
+                    "Erreur renvoyee par la banque : " + error
+                            + (errorDescription != null ? " - " + errorDescription : "")));
+        }
+
+        if (code == null || code.isBlank()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(renderPage("Callback invalide", "Aucun parametre 'code' recu dans l'URL de retour."));
+        }
+
+        String expectedState = this.pendingState;
+        if (expectedState == null || !expectedState.equals(state)) {
+            // Securite minimale pour ce POC local : on avertit sans bloquer,
+            // pour ne pas se retrouver bloque par un redemarrage de l'appli
+            // entre le demarrage du consentement et le retour de la banque.
+            return ResponseEntity.ok(renderPage("Avertissement : 'state' inattendu",
+                    "Le parametre 'state' ne correspond pas a la derniere demande connue "
+                            + "(redemarrage de l'appli entre-temps ?). Poursuite malgre tout avec le code recu."));
+        }
+        this.pendingState = null;
+
+        try {
+            String sessionJson = client.exchangeCodeForSession(code);
+            String firstAccountUid = client.extractFirstAccountUid(sessionJson);
+
+            if (firstAccountUid == null) {
+                return ResponseEntity.ok(renderPage("Session creee, mais aucun compte exploitable",
+                        "Reponse de POST /sessions :\n" + sessionJson));
+            }
+
+            String transactionsJson = client.getTransactions(firstAccountUid);
+            return ResponseEntity.ok(renderPage("Succes : transactions recuperees",
+                    "Reponse de POST /sessions :\n" + sessionJson
+                            + "\n\nTransactions du compte " + firstAccountUid + " :\n" + transactionsJson));
+        } catch (EnableBankingApiException e) {
+            return ResponseEntity.ok(renderPage("Echec lors de l'echange ou de la recuperation", e.getMessage()));
+        }
+    }
+
+    private String renderPage(String title, String body) {
+        return "<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"UTF-8\">"
+                + "<title>" + escapeHtml(title) + "</title>"
+                + "<style>body{font-family:sans-serif;max-width:800px;margin:40px auto;padding:0 16px;}"
+                + "pre{background:#f4f4f4;padding:12px;white-space:pre-wrap;word-break:break-word;border-radius:4px;}</style>"
+                + "</head><body><h1>" + escapeHtml(title) + "</h1>"
+                + "<pre>" + escapeHtml(body) + "</pre>"
+                + "<p><a href=\"/\">Retour</a></p></body></html>";
+    }
+
+    private String errorJson(String message) {
+        return "{\"error\": \"" + escapeJson(message) + "\"}";
+    }
+
+    private String escapeJson(String value) {
+        return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ");
+    }
+
+    private String escapeHtml(String value) {
+        return value == null ? "" : value
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;");
+    }
+}

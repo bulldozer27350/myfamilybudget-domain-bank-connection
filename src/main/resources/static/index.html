@@ -25,6 +25,39 @@
   <p id="status"></p>
   <pre id="result">Resultat ici...</pre>
 
+  <hr>
+
+  <h1>Etape 2 : connecter un compte bancaire</h1>
+  <p>
+    Liste les banques disponibles pour un pays, puis demarre le
+    consentement bancaire (redirection vers la banque, retour via le
+    callback loopback <code id="redirect-hint"></code>). La page de
+    retour affiche directement les transactions recuperees (ou l'erreur
+    rencontree).
+  </p>
+
+  <label for="country-input">Pays (code ISO) :</label>
+  <input id="country-input" type="text" value="FR" size="4">
+  <button id="list-banks-btn">Lister les banques</button>
+  <pre id="banks-result">Resultat ici...</pre>
+
+  <p>
+    <label for="bank-select">Banque detectee :</label>
+    <select id="bank-select"><option value="">(lister d'abord)</option></select>
+  </p>
+  <p>
+    Ou saisie manuelle si besoin (ex. pour ajuster l'orthographe exacte
+    du nom renvoye par Enable Banking) :<br>
+    <label for="bank-name-input">Nom exact de la banque :</label>
+    <input id="bank-name-input" type="text" placeholder="ex. CCF, Boursobank...">
+  </p>
+  <button id="start-consent-btn">Connecter ce compte</button>
+  <p id="consent-status"></p>
+
+  <script>
+    document.getElementById('redirect-hint').textContent = window.location.origin + '/callback';
+  </script>
+
   <script>
     const button = document.getElementById('test-btn');
     const status = document.getElementById('status');
@@ -52,6 +85,87 @@
         status.textContent = 'Erreur reseau';
         status.className = 'status-ko';
         result.textContent = String(err);
+      }
+    });
+
+    const listBanksButton = document.getElementById('list-banks-btn');
+    const countryInput = document.getElementById('country-input');
+    const banksResult = document.getElementById('banks-result');
+    const bankSelect = document.getElementById('bank-select');
+    const bankNameInput = document.getElementById('bank-name-input');
+    const startConsentButton = document.getElementById('start-consent-btn');
+    const consentStatus = document.getElementById('consent-status');
+
+    // La forme exacte de la reponse /aspsps n'est pas garantie a 100% ici
+    // (pas d'appel reel possible depuis cet environnement) : on essaie
+    // plusieurs emplacements plausibles pour rester tolerant.
+    function extractAspspList(data) {
+      if (Array.isArray(data)) return data;
+      if (Array.isArray(data.aspsps)) return data.aspsps;
+      if (Array.isArray(data.data)) return data.data;
+      return [];
+    }
+
+    listBanksButton.addEventListener('click', async () => {
+      banksResult.textContent = 'Appel en cours...';
+      bankSelect.innerHTML = '<option value="">(aucune)</option>';
+
+      try {
+        const country = countryInput.value.trim() || 'FR';
+        const response = await fetch('/api/enable-banking/banks?country=' + encodeURIComponent(country));
+        const text = await response.text();
+        banksResult.textContent = text;
+
+        if (response.ok) {
+          const data = JSON.parse(text);
+          const banks = extractAspspList(data);
+          banks.forEach((bank) => {
+            const name = bank.name || bank.id || JSON.stringify(bank);
+            const option = document.createElement('option');
+            option.value = name;
+            option.textContent = name;
+            bankSelect.appendChild(option);
+          });
+        }
+      } catch (err) {
+        banksResult.textContent = 'Erreur : ' + String(err);
+      }
+    });
+
+    bankSelect.addEventListener('change', () => {
+      if (bankSelect.value) {
+        bankNameInput.value = bankSelect.value;
+      }
+    });
+
+    startConsentButton.addEventListener('click', async () => {
+      const aspspName = (bankNameInput.value || bankSelect.value).trim();
+      const country = countryInput.value.trim() || 'FR';
+
+      if (!aspspName) {
+        consentStatus.textContent = 'Choisissez ou saisissez une banque avant de continuer.';
+        consentStatus.className = 'status-ko';
+        return;
+      }
+
+      consentStatus.textContent = 'Demarrage du consentement...';
+      consentStatus.className = '';
+
+      try {
+        const params = new URLSearchParams({ aspspName, aspspCountry: country });
+        const response = await fetch('/api/enable-banking/consent/start?' + params.toString(), { method: 'POST' });
+        const data = await response.json();
+
+        if (response.ok && data.url) {
+          consentStatus.textContent = 'Redirection vers la banque...';
+          window.location.href = data.url;
+        } else {
+          consentStatus.textContent = 'Echec (HTTP ' + response.status + ') : ' + (data.error || JSON.stringify(data));
+          consentStatus.className = 'status-ko';
+        }
+      } catch (err) {
+        consentStatus.textContent = 'Erreur reseau : ' + String(err);
+        consentStatus.className = 'status-ko';
       }
     });
   </script>
