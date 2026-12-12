@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -70,6 +71,25 @@ public class BankConsentController {
             String authorizationUrl = client.startAuthorization(
                     aspspName, aspspCountry, state, properties.getRedirectUrl());
             return ResponseEntity.ok("{\"url\": \"" + escapeJson(authorizationUrl) + "\"}");
+        } catch (EnableBankingApiException e) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(errorJson(e.getMessage()));
+        }
+    }
+
+    /**
+     * Contournement de diagnostic : recupere les transactions d'un compte
+     * DEJA lie (par exemple via le bouton natif "Link accounts" du Control
+     * Panel Enable Banking) sans repasser par /auth. Utile quand un compte
+     * est deja actif cote Enable Banking mais que le flux /auth de ce POC
+     * ne peut pas encore etre valide de bout en bout (ex. redirection cassee
+     * cote ASPSP). L'UID se recupere dans le Control Panel, section comptes
+     * de l'application ; il ne transite jamais par un tiers autre
+     * qu'Enable Banking et ce serveur local.
+     */
+    @GetMapping(value = "/api/enable-banking/accounts/{uid}/transactions", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<String> transactionsByUid(@PathVariable String uid) {
+        try {
+            return ResponseEntity.ok(client.getTransactions(uid));
         } catch (EnableBankingApiException e) {
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(errorJson(e.getMessage()));
         }

@@ -78,6 +78,21 @@
   <button id="start-consent-btn">Connecter ce compte</button>
   <p id="consent-status"></p>
 
+  <hr>
+
+  <h2>Diagnostic : compte deja lie (sans passer par /auth)</h2>
+  <p>
+    A utiliser si un compte est deja actif cote Enable Banking (par exemple
+    lie via le bouton "Link accounts" du Control Panel) mais que le bouton
+    "Connecter ce compte" ci-dessus ne peut pas encore etre valide de bout
+    en bout. L'UID se trouve dans le Control Panel, sur la page de
+    l'application, section comptes.
+  </p>
+  <label for="account-uid-input">UID du compte :</label>
+  <input id="account-uid-input" type="text" size="40" placeholder="ex. 07cc67f4-45d6-494b-adac-09b5cbc7e2b5">
+  <button id="get-transactions-btn">Recuperer les transactions</button>
+  <pre id="transactions-result">Resultat ici...</pre>
+
   <script>
     document.getElementById('redirect-hint').textContent = window.location.origin + '/callback';
   </script>
@@ -313,6 +328,29 @@
       } catch (err) {
         consentStatus.textContent = 'Erreur reseau : ' + String(err);
         consentStatus.className = 'status-ko';
+      }
+    });
+
+    const accountUidInput = document.getElementById('account-uid-input');
+    const getTransactionsButton = document.getElementById('get-transactions-btn');
+    const transactionsResult = document.getElementById('transactions-result');
+
+    getTransactionsButton.addEventListener('click', async () => {
+      const uid = accountUidInput.value.trim();
+
+      if (!uid) {
+        transactionsResult.textContent = 'Saisissez d\'abord un UID de compte.';
+        return;
+      }
+
+      transactionsResult.textContent = 'Appel en cours...';
+
+      try {
+        const response = await fetch('/api/enable-banking/accounts/' + encodeURIComponent(uid) + '/transactions');
+        const text = await response.text();
+        transactionsResult.textContent = 'Statut HTTP ' + response.status + '\n\n' + text;
+      } catch (err) {
+        transactionsResult.textContent = 'Erreur reseau : ' + String(err);
       }
     });
   </script>
