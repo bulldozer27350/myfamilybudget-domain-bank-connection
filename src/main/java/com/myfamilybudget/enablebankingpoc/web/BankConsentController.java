@@ -1,6 +1,7 @@
 package com.myfamilybudget.enablebankingpoc.web;
 
 import com.myfamilybudget.enablebankingpoc.config.EnableBankingProperties;
+import com.myfamilybudget.enablebankingpoc.onboarding.OnboardingStore;
 import com.myfamilybudget.enablebankingpoc.service.EnableBankingApiException;
 import com.myfamilybudget.enablebankingpoc.service.EnableBankingClient;
 import org.springframework.http.HttpStatus;
@@ -12,7 +13,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -39,12 +42,15 @@ public class BankConsentController {
 
     private final EnableBankingClient client;
     private final EnableBankingProperties properties;
+    private final OnboardingStore onboardingStore;
 
     private volatile String pendingState;
 
-    public BankConsentController(EnableBankingClient client, EnableBankingProperties properties) {
+    public BankConsentController(
+            EnableBankingClient client, EnableBankingProperties properties, OnboardingStore onboardingStore) {
         this.client = client;
         this.properties = properties;
+        this.onboardingStore = onboardingStore;
     }
 
     @GetMapping(value = "/api/enable-banking/banks", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -144,10 +150,25 @@ public class BankConsentController {
             String envBlock = "MYFAMILYBUDGET_ENABLE_BANKING_APPLICATION_ID=" + nullToEmpty(properties.getApplicationId())
                     + "\nMYFAMILYBUDGET_ENABLE_BANKING_ACCOUNTS=" + envAccounts;
 
+            // Capture automatique, sans action manuelle de l'utilisateur : le
+            // bloc .env ci-dessous reste affiche pour MyFamilyBudget (qui lit
+            // encore sa config via un .env statique), mais ce depot n'a lui-
+            // meme plus besoin qu'on lui redonne ces comptes la prochaine fois.
+            String persistNote;
+            try {
+                onboardingStore.saveAccounts(accounts.stream()
+                        .map(a -> Map.of("label", a.label(), "uid", a.uid()))
+                        .toList());
+                persistNote = "Comptes egalement enregistres localement (" + onboardingStore.homeDir() + ").";
+            } catch (IOException e) {
+                persistNote = "Attention : echec de l'enregistrement local des comptes (" + e.getMessage()
+                        + ") - le bloc ci-dessous reste valable pour une copie manuelle.";
+            }
+
             return ResponseEntity.ok(renderPage("Succes : transactions recuperees",
-                    "A copier dans le .env de MyFamilyBudget (ces valeurs sont liees a la session "
-                            + "qui vient d'etre creee ; un compte lie lors d'une session precedente "
-                            + "peut avoir un autre uid, perime depuis) :\n\n" + envBlock
+                    persistNote + "\n\nA copier dans le .env de MyFamilyBudget (ces valeurs sont liees "
+                            + "a la session qui vient d'etre creee ; un compte lie lors d'une session "
+                            + "precedente peut avoir un autre uid, perime depuis) :\n\n" + envBlock
                             + "\n\n---\n\nReponse de POST /sessions :\n" + sessionJson
                             + "\n\nTransactions du compte " + firstAccountUid + " :\n" + transactionsJson));
         } catch (EnableBankingApiException e) {

@@ -36,6 +36,10 @@ public class OnboardingStore {
         return homeDir.resolve("application-key.pem");
     }
 
+    private Path accountsFile() {
+        return homeDir.resolve("accounts.json");
+    }
+
     public void saveCpAuth(Map<String, Object> authData) throws IOException {
         Files.createDirectories(homeDir);
         Files.writeString(cpAuthFile(), objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(authData));
@@ -82,6 +86,32 @@ public class OnboardingStore {
                 .map(data -> (String) data.get("appId"))
                 .filter(appId -> appId != null && !appId.isBlank())
                 .map(appId -> new Credentials(appId, privateKeyFile()));
+    }
+
+    /**
+     * Enregistre les comptes exposes par la derniere session reussie
+     * (libelle + uid), pour que l'application_id, la cle privee ET les
+     * comptes soient tous captures automatiquement pendant la connexion -
+     * sans aucune saisie manuelle de la part de l'utilisateur, y compris
+     * pour un usage ulterieur de ce depot lui-meme (pas seulement pour le
+     * bloc .env affiche a copier vers MyFamilyBudget).
+     */
+    public void saveAccounts(List<Map<String, String>> accounts) throws IOException {
+        Files.createDirectories(homeDir);
+        Files.writeString(accountsFile(), objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(accounts));
+    }
+
+    public List<Map<String, String>> loadAccounts() {
+        try {
+            if (!Files.exists(accountsFile())) {
+                return List.of();
+            }
+            return objectMapper.readValue(Files.readString(accountsFile()),
+                    new TypeReference<List<Map<String, String>>>() {
+                    });
+        } catch (IOException e) {
+            return List.of();
+        }
     }
 
     public Path homeDir() {
