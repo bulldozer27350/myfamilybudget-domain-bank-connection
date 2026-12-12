@@ -1,9 +1,12 @@
 package com.myfamilybudget.enablebankingpoc.web;
 
 import com.myfamilybudget.enablebankingpoc.config.EnableBankingProperties;
+import com.myfamilybudget.enablebankingpoc.onboarding.Credentials;
+import com.myfamilybudget.enablebankingpoc.onboarding.MyFamilyBudgetEnvWriter;
 import com.myfamilybudget.enablebankingpoc.onboarding.OnboardingStore;
 import com.myfamilybudget.enablebankingpoc.service.EnableBankingApiException;
 import com.myfamilybudget.enablebankingpoc.service.EnableBankingClient;
+import com.myfamilybudget.enablebankingpoc.service.JwtService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -43,14 +47,19 @@ public class BankConsentController {
     private final EnableBankingClient client;
     private final EnableBankingProperties properties;
     private final OnboardingStore onboardingStore;
+    private final JwtService jwtService;
+    private final MyFamilyBudgetEnvWriter envWriter;
 
     private volatile String pendingState;
 
     public BankConsentController(
-            EnableBankingClient client, EnableBankingProperties properties, OnboardingStore onboardingStore) {
+            EnableBankingClient client, EnableBankingProperties properties, OnboardingStore onboardingStore,
+            JwtService jwtService, MyFamilyBudgetEnvWriter envWriter) {
         this.client = client;
         this.properties = properties;
         this.onboardingStore = onboardingStore;
+        this.jwtService = jwtService;
+        this.envWriter = envWriter;
     }
 
     @GetMapping(value = "/api/enable-banking/banks", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -144,16 +153,10 @@ public class BankConsentController {
             String firstAccountUid = accounts.get(0).uid();
             String transactionsJson = client.getTransactions(firstAccountUid);
 
-            String envAccounts = accounts.stream()
-                    .map(EnableBankingClient.AccountSummary::asConfigEntry)
-                    .collect(Collectors.joining(";"));
-            String envBlock = "MYFAMILYBUDGET_ENABLE_BANKING_APPLICATION_ID=" + nullToEmpty(properties.getApplicationId())
-                    + "\nMYFAMILYBUDGET_ENABLE_BANKING_ACCOUNTS=" + envAccounts;
-
-            // Capture automatique, sans action manuelle de l'utilisateur : le
-            // bloc .env ci-dessous reste affiche pour MyFamilyBudget (qui lit
-            // encore sa config via un .env statique), mais ce depot n'a lui-
-            // meme plus besoin qu'on lui redonne ces comptes la prochaine fois.
+            // Capture automatique, sans action manuelle de l'utilisateur : ce
+            // depot n'a lui-meme plus besoin qu'on lui redonne ces comptes la
+            // prochaine fois (utile pour le diagnostic, independamment de
+            // MyFamilyBudget).
             String persistNote;
             try {
                 onboardingStore.saveAccounts(accounts.stream()
@@ -161,18 +164,56 @@ public class BankConsentController {
                         .toList());
                 persistNote = "Comptes egalement enregistres localement (" + onboardingStore.homeDir() + ").";
             } catch (IOException e) {
-                persistNote = "Attention : echec de l'enregistrement local des comptes (" + e.getMessage()
-                        + ") - le bloc ci-dessous reste valable pour une copie manuelle.";
+                persistNote = "Attention : echec de l'enregistrement local des comptes (" + e.getMessage() + ").";
             }
 
+            String mfbNote = writeOrDisplayForMyFamilyBudget(accounts);
+
             return ResponseEntity.ok(renderPage("Succes : transactions recuperees",
-                    persistNote + "\n\nA copier dans le .env de MyFamilyBudget (ces valeurs sont liees "
-                            + "a la session qui vient d'etre creee ; un compte lie lors d'une session "
-                            + "precedente peut avoir un autre uid, perime depuis) :\n\n" + envBlock
+                    persistNote + "\n\n" + mfbNote
                             + "\n\n---\n\nReponse de POST /sessions :\n" + sessionJson
                             + "\n\nTransactions du compte " + firstAccountUid + " :\n" + transactionsJson));
         } catch (EnableBankingApiException e) {
             return ResponseEntity.ok(renderPage("Echec lors de l'echange ou de la recuperation", e.getMessage()));
+        }
+    }
+
+    /**
+     * Ecrit directement .env + secrets/enable-banking/private_key.pem dans
+     * l'installation MyFamilyBudget si enablebanking.mfb-install-dir est
+     * renseigne (voir MyFamilyBudgetEnvWriter) ; sinon, affiche l'ancien
+     * bloc a copier-coller a la main, avec un rappel sur la variable a
+     * renseigner pour automatiser cette etape.
+     */
+    private String writeOrDisplayForMyFamilyBudget(List<EnableBankingClient.AccountSummary> accounts) {
+        Credentials credentials = jwtService.resolveCredentials();
+        String applicationId = credentials.applicationId();
+
+        if (!envWriter.isConfigured()) {
+            String envAccounts = accounts.stream()
+                    .map(EnableBankingClient.AccountSummary::asConfigEntry)
+                    .collect(Collectors.joining(";"));
+            String envBlock = "MYFAMILYBUDGET_ENABLE_BANKING_APPLICATION_ID=" + nullToEmpty(applicationId)
+                    + "\nMYFAMILYBUDGET_ENABLE_BANKING_PRIVATE_KEY_PATH=" + credentials.privateKeyPath().toAbsolutePath()
+                    + "\nMYFAMILYBUDGET_ENABLE_BANKING_ACCOUNTS=" + envAccounts;
+            return "enablebanking.mfb-install-dir (ou ENABLEBANKING_MFB_INSTALL_DIR) n'est pas renseigne : "
+                    + "voici le bloc a copier a la main dans le .env de MyFamilyBudget (ces valeurs sont liees "
+                    + "a la session qui vient d'etre creee ; un compte lie lors d'une session precedente peut "
+                    + "avoir un autre uid, perime depuis) :\n\n" + envBlock
+                    + "\n\nRenseignez cette variable pour que cette etape s'automatise la prochaine fois.";
+        }
+
+        try {
+            String privateKeyPem = Files.readString(credentials.privateKeyPath());
+            MyFamilyBudgetEnvWriter.Result result = envWriter.writeOrUpdate(applicationId, privateKeyPem, accounts);
+            return "Ecrit directement dans votre installation MyFamilyBudget :\n"
+                    + "- " + result.envFile().toAbsolutePath() + "\n"
+                    + "- " + result.privateKeyFile().toAbsolutePath()
+                    + "\n\nRedemarrez MyFamilyBudget pour que la synchronisation bancaire automatique prenne "
+                    + "en compte ce compte.";
+        } catch (IOException e) {
+            return "Echec de l'ecriture dans l'installation MyFamilyBudget (" + e.getMessage() + ") - "
+                    + "verifiez enablebanking.mfb-install-dir et les droits d'ecriture sur ce repertoire.";
         }
     }
 

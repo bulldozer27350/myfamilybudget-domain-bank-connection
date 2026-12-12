@@ -47,6 +47,16 @@ public class EnableBankingProperties {
      */
     private String controlPanelCallbackUrl;
 
+    /**
+     * Repertoire d'installation de MyFamilyBudget (celui qui contient
+     * MyFamilyBudget.jar/.bat, ou le repertoire monte comme racine du
+     * conteneur Docker) : c'est la que ce POC ecrit directement le .env et
+     * secrets/enable-banking/private_key.pem a l'issue d'un consentement
+     * reussi, plutot que d'afficher un bloc a copier-coller a la main.
+     * Laisser vide pour conserver l'ancien comportement (bloc affiche).
+     */
+    private String mfbInstallDir;
+
     public String getApplicationId() {
         return applicationId;
     }
@@ -77,5 +87,13 @@ public class EnableBankingProperties {
 
     public void setControlPanelCallbackUrl(String controlPanelCallbackUrl) {
         this.controlPanelCallbackUrl = controlPanelCallbackUrl;
+    }
+
+    public String getMfbInstallDir() {
+        return mfbInstallDir;
+    }
+
+    public void setMfbInstallDir(String mfbInstallDir) {
+        this.mfbInstallDir = mfbInstallDir;
     }
 }

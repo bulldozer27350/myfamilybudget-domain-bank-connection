@@ -51,7 +51,17 @@ public class JwtService {
         this.onboardingStore = onboardingStore;
     }
 
-    private Credentials resolveCredentials() {
+    /**
+     * Identifiants effectivement utilises pour signer les appels a Enable
+     * Banking (meme resolution que generateApiJwt : variables
+     * d'environnement en priorite, sinon application creee par
+     * l'onboarding). Public pour que d'autres composants affichant ou
+     * exportant l'application_id (ex. BankConsentController) utilisent la
+     * MEME resolution, plutot que de relire EnableBankingProperties
+     * directement et risquer d'obtenir une valeur vide quand seul
+     * l'onboarding automatique a ete utilise.
+     */
+    public Credentials resolveCredentials() {
         String envApplicationId = properties.getApplicationId();
         String envPrivateKeyPath = properties.getPrivateKeyPath();
 

@@ -195,7 +195,12 @@ public class EnableBankingClient {
         JsonNode accountId = account.get("account_id");
         if (accountId != null) {
             JsonNode iban = accountId.get("iban");
-            if (iban != null && !iban.asText().isBlank()) {
+            // Attention : un champ JSON explicitement "iban": null est lu par
+            // Jackson comme une instance de NullNode (non null cote Java) ;
+            // iban.asText() renverrait alors litteralement la chaine "null".
+            // Voir le bug constate : une entree affichee "null|<uid>" pour un
+            // compte sans IBAN (ex. compte d'epargne).
+            if (iban != null && !iban.isNull() && !iban.asText().isBlank()) {
                 return iban.asText();
             }
         }

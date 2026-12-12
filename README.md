@@ -193,6 +193,43 @@ l'environnement de preparation de ce patch). Les reponses de chaque appel
 sont affichees brutes sur la page de callback pour faciliter l'ajustement
 si un champ different de ce qui est documente officiellement.
 
+## Ecriture directe dans l'installation MyFamilyBudget (recommande)
+
+Par defaut (si `enablebanking.mfb-install-dir` n'est pas renseigne), la
+page de succes de l'etape 2 affiche un bloc `MYFAMILYBUDGET_ENABLE_BANKING_*`
+a copier a la main dans le `.env` de MyFamilyBudget. **Deconseille pour un
+utilisateur non technique** : risque d'erreur de manipulation sur un
+fichier de configuration.
+
+Pour que ce POC ecrive lui-meme ces valeurs, definissez :
+
+```
+ENABLEBANKING_MFB_INSTALL_DIR=<chemin du repertoire d'installation de MyFamilyBudget>
+```
+
+C'est le repertoire qui contient `MyFamilyBudget.jar`/`MyFamilyBudget.bat`
+(exemple Windows : `D:\Depots\MyFamilyBudgetApplication`). A chaque
+consentement reussi, ce POC y ecrit alors directement :
+
+- `secrets/enable-banking/private_key.pem` (cle privee de l'application,
+  meme emplacement que celui deja documente pour Docker) ;
+- `.env` : les trois variables `MYFAMILYBUDGET_ENABLE_BANKING_APPLICATION_ID`
+  / `_PRIVATE_KEY_PATH` / `_ACCOUNTS` sont inserees ou mises a jour **sans
+  toucher au reste du fichier** (autres variables, commentaires) ; le
+  fichier est cree s'il n'existe pas encore.
+
+**Cote MyFamilyBudget** : la distribution portable (hors Docker) ne savait
+jusqu'ici lire sa configuration que via de vraies variables d'environnement
+systeme ou le `.env` de Docker Compose (jamais lu hors conteneur). Un
+chargeur (`DotEnvLoader`, charge par `ServerApplication.main` avant Spring)
+a ete ajoute cote MyFamilyBudget pour lire `./.env` (meme repertoire que
+`./data`, donc le meme que `ENABLEBANKING_MFB_INSTALL_DIR` ci-dessus) sur
+les installations portables. Une variable d'environnement systeme deja
+definie reste toujours prioritaire sur la meme cle lue dans ce fichier,
+exactement comme avec Docker Compose - **un redemarrage de MyFamilyBudget
+est necessaire** pour qu'un `.env` modifie soit pris en compte (il n'est lu
+qu'au demarrage).
+
 ## Et apres ?
 
 Avec l'etape 0, le parcours complet (compte Enable Banking -> application
