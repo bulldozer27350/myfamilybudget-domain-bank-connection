@@ -8,8 +8,15 @@ enablebanking:
   # blanche dans le Control Panel Enable Banking (port compris).
   redirect-url: ${ENABLEBANKING_REDIRECT_URL:http://127.0.0.1:8080/callback}
   # Callback loopback pour le lien de connexion envoye par email lors de
-  # l'onboarding (connexion au Control Panel) : libre, pas de liste blanche.
-  control-panel-callback-url: ${ENABLEBANKING_CP_CALLBACK_URL:http://127.0.0.1:8080/onboarding/cp-callback}
+  # l'onboarding (connexion au Control Panel). Le login est gere par
+  # Firebase Authentication cote Enable Banking : Firebase n'autorise par
+  # defaut que le domaine "localhost" pour ce type de redirection (pas
+  # "127.0.0.1", qui n'est jamais whiteliste automatiquement et que nous
+  # ne pouvons pas ajouter nous-memes, ce projet Firebase appartenant a
+  # Enable Banking). D'ou "localhost" ici, different de redirect-url
+  # ci-dessus qui reste en 127.0.0.1 (consentement bancaire, confirme
+  # fonctionnel empiriquement).
+  control-panel-callback-url: ${ENABLEBANKING_CP_CALLBACK_URL:http://localhost:8080/onboarding/cp-callback}
 
 logging:
   level:

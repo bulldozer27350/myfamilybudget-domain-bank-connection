@@ -38,6 +38,19 @@ Deroule :
 Une fois l'application creee, les etapes 1 et 2 ci-dessous l'utilisent
 automatiquement, sans aucune variable d'environnement a definir.
 
+**Point d'attention constate en pratique** : le callback de connexion
+(`enablebanking.control-panel-callback-url`) utilise `localhost` et non
+`127.0.0.1`. Le login est gere par Firebase Authentication cote Enable
+Banking, qui rejette toute URL de redirection dont le domaine n'est pas
+dans sa liste blanche ("UNAUTHORIZED_DOMAIN") — liste que nous ne
+controlons pas, puisque c'est le projet Firebase d'Enable Banking, pas le
+notre. Seul `localhost` y est present par defaut (comportement standard
+de tout projet Firebase) ; `127.0.0.1`, bien qu'equivalent reseau, est une
+chaine differente et n'y figure jamais automatiquement. Ne pas confondre
+avec `enablebanking.redirect-url` (callback du consentement bancaire), qui
+lui reste en `127.0.0.1` et fonctionne tel quel (confirme empiriquement
+dans le document de conception).
+
 **Protocole reconstruit d'apres le CLI officiel Apache-2.0**
 `enablebanking/enablebanking-cli` (modules `auth.py`/`cp_client.py`) : la
 connexion est un lien de connexion par email (mecanisme Firebase Auth
