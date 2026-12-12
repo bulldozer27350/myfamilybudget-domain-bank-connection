@@ -46,10 +46,19 @@ dans sa liste blanche ("UNAUTHORIZED_DOMAIN") — liste que nous ne
 controlons pas, puisque c'est le projet Firebase d'Enable Banking, pas le
 notre. Seul `localhost` y est present par defaut (comportement standard
 de tout projet Firebase) ; `127.0.0.1`, bien qu'equivalent reseau, est une
-chaine differente et n'y figure jamais automatiquement. Ne pas confondre
-avec `enablebanking.redirect-url` (callback du consentement bancaire), qui
-lui reste en `127.0.0.1` et fonctionne tel quel (confirme empiriquement
-dans le document de conception).
+chaine differente et n'y figure jamais automatiquement.
+
+`enablebanking.redirect-url` (callback du consentement bancaire) utilise
+desormais `localhost` lui aussi, pour une raison differente mais du meme
+ordre : l'API de creation d'application (`POST /api/applications`) rejette
+le schema `http` pour une IP litterale telle que `127.0.0.1`
+("unsupported scheme"), constate lors de la creation automatique d'une
+application. `127.0.0.1` fonctionne pourtant tel quel pour le flux
+`/auth` une fois deja enregistre manuellement via le Control Panel (c'est
+ce qu'a confirme le document de conception, sur une application existante
+configuree a la main) : les deux validations semblent differentes. Le
+passage a `localhost` partout est une hypothese pour contourner la
+validation de creation, pas encore confirmee en conditions reelles.
 
 **Protocole reconstruit d'apres le CLI officiel Apache-2.0**
 `enablebanking/enablebanking-cli` (modules `auth.py`/`cp_client.py`) : la
@@ -124,7 +133,7 @@ bancaire : liste des banques, redirection vers la banque, retour via un
 callback en loopback, puis recuperation des transactions.
 
 **Prealable obligatoire** : dans le Control Panel Enable Banking, ajouter
-`http://127.0.0.1:8080/callback` (ou l'URL correspondant a
+`http://localhost:8080/callback` (ou l'URL correspondant a
 `ENABLEBANKING_REDIRECT_URL` si vous la surchargez) a la liste blanche des
 URL de redirection de votre application. Sans cette etape, Enable Banking
 refusera la demande d'autorisation.
