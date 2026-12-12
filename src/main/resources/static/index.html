@@ -191,6 +191,17 @@
       }
     });
 
+    // setInterval est fortement ralenti (voire suspendu) par les
+    // navigateurs quand l'onglet est en arriere-plan (ex. pendant la
+    // consultation des emails) : on revient donc aussi verifier des que
+    // l'onglet redevient actif, sans attendre le minuteur.
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        refreshOnboardingStatus();
+      }
+    });
+    window.addEventListener('focus', refreshOnboardingStatus);
+
     refreshOnboardingStatus();
   </script>
 
