@@ -1,6 +1,8 @@
 package com.myfamilybudget.enablebankingpoc.service;
 
 import com.myfamilybudget.enablebankingpoc.config.EnableBankingProperties;
+import com.myfamilybudget.enablebankingpoc.onboarding.Credentials;
+import com.myfamilybudget.enablebankingpoc.onboarding.OnboardingStore;
 import io.jsonwebtoken.Jwts;
 import org.springframework.stereotype.Service;
 
@@ -22,6 +24,17 @@ import java.util.Date;
  * signe avec la cle privee associee a l'application.
  *
  * Reference : https://enablebanking.com/docs/api/quick-start/
+ *
+ * Les identifiants (application_id + cle privee) sont resolus a chaque
+ * appel plutot qu'au demarrage, pour deux raisons : (1) un utilisateur sans
+ * aucune configuration prealable doit pouvoir demarrer l'application puis
+ * completer l'onboarding depuis l'IHM, sans redemarrage ; (2) une fois
+ * l'onboarding termine, les identifiants generes doivent etre pris en
+ * compte immediatement. Les variables d'environnement
+ * ENABLEBANKING_APPLICATION_ID/ENABLEBANKING_PRIVATE_KEY_PATH restent
+ * prioritaires quand elles sont renseignees (usage avance/technique,
+ * retrocompatible avec les etapes precedentes de ce POC) ; a defaut, on
+ * retombe sur l'application creee localement par l'onboarding.
  */
 @Service
 public class JwtService {
@@ -31,49 +44,64 @@ public class JwtService {
     private static final long VALIDITY_SECONDS = 3600;
 
     private final EnableBankingProperties properties;
-    private final PrivateKey privateKey;
+    private final OnboardingStore onboardingStore;
 
-    public JwtService(EnableBankingProperties properties) throws IOException, NoSuchAlgorithmException, InvalidKeySpecException {
+    public JwtService(EnableBankingProperties properties, OnboardingStore onboardingStore) {
         this.properties = properties;
-        this.privateKey = loadPrivateKey(properties.getPrivateKeyPath());
+        this.onboardingStore = onboardingStore;
     }
 
-    private PrivateKey loadPrivateKey(String path) throws IOException, NoSuchAlgorithmException, InvalidKeySpecException {
-        if (path == null || path.isBlank()) {
-            throw new IllegalStateException(
-                    "enablebanking.private-key-path (ou ENABLEBANKING_PRIVATE_KEY_PATH) n'est pas renseigne");
+    private Credentials resolveCredentials() {
+        String envApplicationId = properties.getApplicationId();
+        String envPrivateKeyPath = properties.getPrivateKeyPath();
+
+        if (envApplicationId != null && !envApplicationId.isBlank()
+                && envPrivateKeyPath != null && !envPrivateKeyPath.isBlank()) {
+            return new Credentials(envApplicationId, Path.of(envPrivateKeyPath));
         }
 
-        String pem = Files.readString(Path.of(path));
+        return onboardingStore.loadApplicationCredentials()
+                .orElseThrow(() -> new IllegalStateException(
+                        "Aucune application Enable Banking n'est configuree : renseignez "
+                                + "ENABLEBANKING_APPLICATION_ID/ENABLEBANKING_PRIVATE_KEY_PATH, "
+                                + "ou terminez l'onboarding automatique depuis la page d'accueil."));
+    }
 
-        if (pem.contains("BEGIN RSA PRIVATE KEY")) {
-            throw new IllegalStateException(
-                    "La cle fournie est au format PKCS#1 (-----BEGIN RSA PRIVATE KEY-----). "
-                            + "Convertissez-la d'abord en PKCS#8 : "
-                            + "openssl pkcs8 -topk8 -nocrypt -in " + path + " -out " + path + ".pkcs8.pem");
+    private PrivateKey loadPrivateKey(Path path) {
+        try {
+            String pem = Files.readString(path);
+
+            if (pem.contains("BEGIN RSA PRIVATE KEY")) {
+                throw new IllegalStateException(
+                        "La cle fournie est au format PKCS#1 (-----BEGIN RSA PRIVATE KEY-----). "
+                                + "Convertissez-la d'abord en PKCS#8 : "
+                                + "openssl pkcs8 -topk8 -nocrypt -in " + path + " -out " + path + ".pkcs8.pem");
+            }
+
+            String base64 = pem
+                    .replace("-----BEGIN PRIVATE KEY-----", "")
+                    .replace("-----END PRIVATE KEY-----", "")
+                    .replaceAll("\\s", "");
+
+            byte[] der = Base64.getDecoder().decode(base64);
+            PKCS8EncodedKeySpec keySpec = new PKCS8EncodedKeySpec(der);
+            KeyFactory keyFactory = KeyFactory.getInstance("RSA");
+            return keyFactory.generatePrivate(keySpec);
+        } catch (IOException e) {
+            throw new IllegalStateException("Impossible de lire la cle privee (" + path + ") : " + e.getMessage(), e);
+        } catch (NoSuchAlgorithmException | InvalidKeySpecException e) {
+            throw new IllegalStateException("Cle privee illisible (" + path + ") : " + e.getMessage(), e);
         }
-
-        String base64 = pem
-                .replace("-----BEGIN PRIVATE KEY-----", "")
-                .replace("-----END PRIVATE KEY-----", "")
-                .replaceAll("\\s", "");
-
-        byte[] der = Base64.getDecoder().decode(base64);
-        PKCS8EncodedKeySpec keySpec = new PKCS8EncodedKeySpec(der);
-        KeyFactory keyFactory = KeyFactory.getInstance("RSA");
-        return keyFactory.generatePrivate(keySpec);
     }
 
     public String generateApiJwt() {
-        if (properties.getApplicationId() == null || properties.getApplicationId().isBlank()) {
-            throw new IllegalStateException(
-                    "enablebanking.application-id (ou ENABLEBANKING_APPLICATION_ID) n'est pas renseigne");
-        }
+        Credentials credentials = resolveCredentials();
+        PrivateKey privateKey = loadPrivateKey(credentials.privateKeyPath());
 
         Instant now = Instant.now();
 
         return Jwts.builder()
-                .header().add("kid", properties.getApplicationId()).and()
+                .header().add("kid", credentials.applicationId()).and()
                 .claim("iss", ISSUER)
                 .claim("aud", AUDIENCE)
                 .issuedAt(Date.from(now))

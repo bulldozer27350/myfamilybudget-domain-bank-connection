@@ -6,26 +6,67 @@ Objectif final : valider le parcours complet (creation de connexion Enable
 Banking -> recuperation des transactions d'un compte) via un depot
 independant dote de sa propre IHM de test, avant cablage dans MFB.
 
-## Etape 1 (celle-ci) : tester l'authentification
+## Etape 0 : onboarding automatique (aucune connaissance technique requise)
 
-Avant de toucher au consentement bancaire (redirection, loopback, etc.),
-cette premiere etape valide uniquement que l'application arrive a
-s'authentifier aupres d'Enable Banking : generation d'un JWT signe avec la
-cle privee de l'application, puis appel en lecture seule a
-`GET https://api.enablebanking.com/application`. Aucune donnee bancaire
-n'est touchee a ce stade.
+Un utilisateur MFB n'a, au depart, ni compte Enable Banking, ni
+application, ni cle privee. Cette etape automatise tout cela **depuis
+cette IHM**, sans jamais naviguer soi-meme dans le Control Panel Enable
+Banking : seule interaction incontournable, cliquer le lien recu par
+email (necessaire pour prouver que cet email appartient bien a
+l'utilisateur).
+
+Deroule :
+1. Saisir son email et cliquer "M'envoyer le lien de connexion"
+   (`POST /api/onboarding/start-signin`). Enable Banking envoie un email
+   contenant un lien de connexion.
+2. Ouvrir cet email et cliquer sur le lien : le navigateur est redirige
+   vers `GET /onboarding/cp-callback`, qui termine la connexion au Control
+   Panel Enable Banking. La page de test se met a jour automatiquement
+   (sondage toutes les 3 secondes) des que la connexion est detectee.
+3. Cliquer "Creer mon application Enable Banking"
+   (`POST /api/onboarding/register-application`) : une paire de cles RSA
+   est generee localement (la cle privee ne quitte jamais la machine),
+   l'application est creee cote Enable Banking avec la cle publique et
+   l'URL de callback bancaire (`enablebanking.redirect-url`) deja
+   autorisee en liste blanche, et les identifiants sont enregistres dans
+   `%USERPROFILE%\.enablebanking-poc\` (hors du depot Git) :
+   - `cp-auth.json` : jeton de connexion au Control Panel
+   - `application.json` : identifiant de l'application creee
+   - `application-key.pem` : cle privee generee (format PKCS#8, directement
+     utilisable, aucune conversion necessaire)
+
+Une fois l'application creee, les etapes 1 et 2 ci-dessous l'utilisent
+automatiquement, sans aucune variable d'environnement a definir.
+
+**Protocole reconstruit d'apres le CLI officiel Apache-2.0**
+`enablebanking/enablebanking-cli` (modules `auth.py`/`cp_client.py`) : la
+connexion est un lien de connexion par email (mecanisme Firebase Auth
+"email link sign-in"), jamais un mot de passe. Ce protocole n'a pas pu
+etre execute reellement avant livraison (pas d'acces reseau vers Enable
+Banking dans l'environnement de preparation de ce patch) ; a confirmer en
+conditions reelles.
+
+## Etape 1 : tester l'authentification
+
+Une fois l'etape 0 terminee (ou si vous preferez utiliser une application
+Enable Banking existante, voir "Configuration manuelle" ci-dessous), cette
+etape valide que l'application arrive a s'authentifier aupres d'Enable
+Banking : generation d'un JWT signe avec la cle privee de l'application,
+puis appel en lecture seule a `GET https://api.enablebanking.com/application`.
+Aucune donnee bancaire n'est touchee a ce stade.
 
 ## Prerequis
 
 - Java 21
 - Maven (ou le wrapper `mvnw` si vous en ajoutez un)
-- Une application Enable Banking deja existante (celle que vous avez deja
-  configuree pour votre propre usage) : son `application_id` et le fichier
-  `.pem` de sa cle privee.
+- Un email valide, pour l'onboarding automatique (etape 0) — c'est tout.
 
-## Configuration
+## Configuration manuelle (optionnelle, usage avance)
 
-Deux variables d'environnement, a definir avant de lancer l'application :
+Si vous preferez reutiliser une application Enable Banking existante
+plutot que de passer par l'onboarding automatique (etape 0), deux
+variables d'environnement, definies avant de lancer l'application,
+prennent le pas sur les identifiants generes automatiquement :
 
 ```
 ENABLEBANKING_APPLICATION_ID=<votre application_id>
@@ -107,7 +148,16 @@ si un champ different de ce qui est documente officiellement.
 
 ## Et apres ?
 
-Une fois l'etape 2 validee de bout en bout (transactions effectivement
-recuperees), cette IHM de test sera retiree ; les fonctionnalites
-deviendront des API exposees par cette brique, consommees par l'IHM
-definitive de MFB.
+Avec l'etape 0, le parcours complet (compte Enable Banking -> application
+-> consentement bancaire -> transactions) est desormais jouable de bout en
+bout sans que l'utilisateur ne quitte cette IHM ni ne comprenne le
+fonctionnement interne d'Enable Banking, conformement a l'objectif pose
+dans le document de conception. Reste a valider ce parcours en conditions
+reelles (email reel, activation de l'application via la liaison d'un
+compte bancaire personnel) avant d'ajuster les points signales comme non
+executables dans cet environnement.
+
+Une fois l'ensemble valide de bout en bout (transactions effectivement
+recuperees pour un utilisateur n'ayant rien configure au prealable), cette
+IHM de test sera retiree ; les fonctionnalites deviendront des API
+exposees par cette brique, consommees par l'IHM definitive de MFB.

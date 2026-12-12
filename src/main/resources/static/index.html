@@ -13,6 +13,30 @@
 </style>
 </head>
 <body>
+  <h1>Etape 0 : connexion automatique a Enable Banking</h1>
+  <p>
+    Aucune manipulation a faire sur le site d'Enable Banking : tout se
+    passe ici, a l'exception du clic sur le lien recu par email (seule
+    facon de prouver que cet email vous appartient).
+  </p>
+  <p id="onboarding-summary">Verification de l'etat en cours...</p>
+
+  <div id="onboarding-step-email">
+    <label for="onboarding-email-input">Votre email :</label>
+    <input id="onboarding-email-input" type="email" placeholder="vous@exemple.fr">
+    <button id="onboarding-send-link-btn">M'envoyer le lien de connexion</button>
+    <p id="onboarding-email-status"></p>
+  </div>
+
+  <div id="onboarding-step-application" style="display:none;">
+    <label for="onboarding-app-name-input">Nom de l'application :</label>
+    <input id="onboarding-app-name-input" type="text" value="MyFamilyBudget - usage personnel" size="40">
+    <button id="onboarding-create-app-btn">Creer mon application Enable Banking</button>
+    <p id="onboarding-app-status"></p>
+  </div>
+
+  <hr>
+
   <h1>Enable Banking - POC de connexion (MyFamilyBudget)</h1>
   <p>
     Etape 1 : verifier que l'application arrive a s'authentifier aupres
@@ -56,6 +80,118 @@
 
   <script>
     document.getElementById('redirect-hint').textContent = window.location.origin + '/callback';
+  </script>
+
+  <script>
+    const onboardingSummary = document.getElementById('onboarding-summary');
+    const onboardingStepEmail = document.getElementById('onboarding-step-email');
+    const onboardingStepApplication = document.getElementById('onboarding-step-application');
+    const onboardingEmailInput = document.getElementById('onboarding-email-input');
+    const onboardingSendLinkBtn = document.getElementById('onboarding-send-link-btn');
+    const onboardingEmailStatus = document.getElementById('onboarding-email-status');
+    const onboardingAppNameInput = document.getElementById('onboarding-app-name-input');
+    const onboardingCreateAppBtn = document.getElementById('onboarding-create-app-btn');
+    const onboardingAppStatus = document.getElementById('onboarding-app-status');
+
+    let onboardingPollTimer = null;
+
+    async function refreshOnboardingStatus() {
+      try {
+        const response = await fetch('/api/onboarding/status');
+        const data = await response.json();
+
+        if (data.hasApplication) {
+          onboardingSummary.textContent = 'Application Enable Banking prete (identifiant ' + data.applicationId + '). Vous pouvez utiliser les etapes 1 et 2 ci-dessous.';
+          onboardingSummary.className = 'status-ok';
+          onboardingStepEmail.style.display = 'none';
+          onboardingStepApplication.style.display = 'none';
+          stopOnboardingPolling();
+        } else if (data.signedIn) {
+          onboardingSummary.textContent = 'Connecte (' + (data.email || 'email inconnu') + '). Derniere etape : creer votre application.';
+          onboardingSummary.className = 'status-ok';
+          onboardingStepEmail.style.display = 'none';
+          onboardingStepApplication.style.display = 'block';
+          stopOnboardingPolling();
+        } else {
+          onboardingSummary.textContent = 'Pas encore connecte a Enable Banking.';
+          onboardingSummary.className = '';
+          onboardingStepEmail.style.display = 'block';
+          onboardingStepApplication.style.display = 'none';
+        }
+      } catch (err) {
+        onboardingSummary.textContent = 'Erreur lors de la verification du statut : ' + String(err);
+        onboardingSummary.className = 'status-ko';
+      }
+    }
+
+    function startOnboardingPolling() {
+      stopOnboardingPolling();
+      onboardingPollTimer = setInterval(refreshOnboardingStatus, 3000);
+    }
+
+    function stopOnboardingPolling() {
+      if (onboardingPollTimer) {
+        clearInterval(onboardingPollTimer);
+        onboardingPollTimer = null;
+      }
+    }
+
+    onboardingSendLinkBtn.addEventListener('click', async () => {
+      const email = onboardingEmailInput.value.trim();
+      if (!email) {
+        onboardingEmailStatus.textContent = 'Saisissez votre email.';
+        onboardingEmailStatus.className = 'status-ko';
+        return;
+      }
+
+      onboardingEmailStatus.textContent = 'Envoi du lien en cours...';
+      onboardingEmailStatus.className = '';
+
+      try {
+        const params = new URLSearchParams({ email });
+        const response = await fetch('/api/onboarding/start-signin?' + params.toString(), { method: 'POST' });
+        const data = await response.json();
+
+        if (response.ok) {
+          onboardingEmailStatus.textContent = 'Email envoye : ouvrez-le et cliquez sur le lien de connexion. Cette page se mettra a jour automatiquement.';
+          onboardingEmailStatus.className = 'status-ok';
+          startOnboardingPolling();
+        } else {
+          onboardingEmailStatus.textContent = 'Echec (HTTP ' + response.status + ') : ' + (data.error || JSON.stringify(data));
+          onboardingEmailStatus.className = 'status-ko';
+        }
+      } catch (err) {
+        onboardingEmailStatus.textContent = 'Erreur reseau : ' + String(err);
+        onboardingEmailStatus.className = 'status-ko';
+      }
+    });
+
+    onboardingCreateAppBtn.addEventListener('click', async () => {
+      const name = onboardingAppNameInput.value.trim() || 'MyFamilyBudget - usage personnel';
+
+      onboardingAppStatus.textContent = 'Creation de l\'application en cours...';
+      onboardingAppStatus.className = '';
+
+      try {
+        const params = new URLSearchParams({ name });
+        const response = await fetch('/api/onboarding/register-application?' + params.toString(), { method: 'POST' });
+        const data = await response.json();
+
+        if (response.ok && data.applicationId) {
+          onboardingAppStatus.textContent = 'Application creee (identifiant ' + data.applicationId + '). Identifiants enregistres localement.';
+          onboardingAppStatus.className = 'status-ok';
+          refreshOnboardingStatus();
+        } else {
+          onboardingAppStatus.textContent = 'Echec (HTTP ' + response.status + ') : ' + (data.error || JSON.stringify(data));
+          onboardingAppStatus.className = 'status-ko';
+        }
+      } catch (err) {
+        onboardingAppStatus.textContent = 'Erreur reseau : ' + String(err);
+        onboardingAppStatus.className = 'status-ko';
+      }
+    });
+
+    refreshOnboardingStatus();
   </script>
 
   <script>

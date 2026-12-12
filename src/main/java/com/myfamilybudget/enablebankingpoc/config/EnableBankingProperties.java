@@ -32,6 +32,15 @@ public class EnableBankingProperties {
      */
     private String redirectUrl;
 
+    /**
+     * URL de redirection en loopback utilisee uniquement pour le lien de
+     * connexion ("magic link") envoye par email lors de la connexion au
+     * Control Panel Enable Banking (onboarding). Distincte de redirectUrl,
+     * qui sert au consentement bancaire : celle-ci n'a pas besoin d'etre
+     * enregistree dans une liste blanche, elle est libre.
+     */
+    private String controlPanelCallbackUrl;
+
     public String getApplicationId() {
         return applicationId;
     }
@@ -54,5 +63,13 @@ public class EnableBankingProperties {
 
     public void setRedirectUrl(String redirectUrl) {
         this.redirectUrl = redirectUrl;
+    }
+
+    public String getControlPanelCallbackUrl() {
+        return controlPanelCallbackUrl;
+    }
+
+    public void setControlPanelCallbackUrl(String controlPanelCallbackUrl) {
+        this.controlPanelCallbackUrl = controlPanelCallbackUrl;
     }
 }

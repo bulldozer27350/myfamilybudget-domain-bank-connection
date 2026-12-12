@@ -7,6 +7,9 @@ enablebanking:
   # Doit correspondre EXACTEMENT a l'URL de redirection declaree en liste
   # blanche dans le Control Panel Enable Banking (port compris).
   redirect-url: ${ENABLEBANKING_REDIRECT_URL:http://127.0.0.1:8080/callback}
+  # Callback loopback pour le lien de connexion envoye par email lors de
+  # l'onboarding (connexion au Control Panel) : libre, pas de liste blanche.
+  control-panel-callback-url: ${ENABLEBANKING_CP_CALLBACK_URL:http://127.0.0.1:8080/onboarding/cp-callback}
 
 logging:
   level:
