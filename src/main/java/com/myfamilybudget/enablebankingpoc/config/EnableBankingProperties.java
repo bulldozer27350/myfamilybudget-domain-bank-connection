@@ -29,6 +29,12 @@ public class EnableBankingProperties {
      * Banking (liste blanche), utilisee pour le flux de consentement
      * bancaire. Doit correspondre EXACTEMENT a celle enregistree cote
      * Enable Banking, port compris.
+     *
+     * POST /api/applications rejette le schema "http" tel quel ("unsupported
+     * scheme"), quel que soit l'hote (127.0.0.1 comme localhost) : le schema
+     * doit donc etre "https", y compris pour une adresse purement locale.
+     * Voir application.yml pour le detail de cette contrainte, constatee en
+     * conditions reelles.
      */
     private String redirectUrl;
 

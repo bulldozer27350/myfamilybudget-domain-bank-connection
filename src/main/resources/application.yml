@@ -6,14 +6,19 @@ enablebanking:
   private-key-path: ${ENABLEBANKING_PRIVATE_KEY_PATH:}
   # Doit correspondre EXACTEMENT a l'URL de redirection declaree en liste
   # blanche dans le Control Panel Enable Banking (port compris).
-  # "localhost" et non "127.0.0.1" : l'API de creation d'application
-  # (POST /api/applications) rejette le schema "http" pour une IP
-  # litterale ("unsupported scheme"), meme si "127.0.0.1" fonctionne pour
-  # le flux /auth une fois deja enregistre via le Control Panel (constate
-  # par l'auteur du document de conception, sur une application existante
-  # configuree manuellement). Hypothese a confirmer : non verifiee en
-  # conditions reelles au moment de ce patch.
-  redirect-url: ${ENABLEBANKING_REDIRECT_URL:http://localhost:8080/callback}
+  # Constate en conditions reelles : POST /api/applications rejette le
+  # schema "http" tel quel ("unsupported scheme"), que l'hote soit
+  # "127.0.0.1" ou "localhost" - ce n'est donc pas une question d'hote
+  # mais bien du schema lui-meme. On teste ici "https" en conservant
+  # "localhost" : Enable Banking ne semble valider que la forme de l'URL
+  # a l'enregistrement (aucun appel reseau vers cette adresse a cet
+  # instant), donc ce changement ne presuppose pas encore un serveur HTTPS
+  # reellement a l'ecoute sur ce port - seule l'etape "creer mon
+  # application" est concernee par ce test. Si la creation d'application
+  # passe avec ce schema, l'etape suivante consistera a exposer un vrai
+  # listener HTTPS local (certificat auto-signe) pour que le callback du
+  # consentement bancaire (etape 2) puisse aboutir a cette meme URL.
+  redirect-url: ${ENABLEBANKING_REDIRECT_URL:https://localhost:8080/callback}
   # Callback loopback pour le lien de connexion envoye par email lors de
   # l'onboarding (connexion au Control Panel). Le login est gere par
   # Firebase Authentication cote Enable Banking : Firebase n'autorise par
