@@ -49,16 +49,35 @@ de tout projet Firebase) ; `127.0.0.1`, bien qu'equivalent reseau, est une
 chaine differente et n'y figure jamais automatiquement.
 
 `enablebanking.redirect-url` (callback du consentement bancaire) utilise
-desormais `localhost` lui aussi, pour une raison differente mais du meme
-ordre : l'API de creation d'application (`POST /api/applications`) rejette
-le schema `http` pour une IP litterale telle que `127.0.0.1`
-("unsupported scheme"), constate lors de la creation automatique d'une
-application. `127.0.0.1` fonctionne pourtant tel quel pour le flux
-`/auth` une fois deja enregistre manuellement via le Control Panel (c'est
-ce qu'a confirme le document de conception, sur une application existante
-configuree a la main) : les deux validations semblent differentes. Le
-passage a `localhost` partout est une hypothese pour contourner la
-validation de creation, pas encore confirmee en conditions reelles.
+`localhost` et le schema `https` : `POST /api/applications` rejette le
+schema `http` tel quel, quel que soit l'hote (`127.0.0.1` comme
+`localhost` donnent exactement la meme erreur "unsupported scheme"),
+constate en conditions reelles. Ce n'est donc pas une question d'IP
+litterale vs nom d'hote, mais bien du schema lui-meme, qui doit etre
+`https` - y compris pour une adresse purement locale.
+
+Pour satisfaire cette exigence sans jamais exposer de serveur public,
+l'application genere elle-meme, au premier demarrage, un certificat
+auto-signe pour `localhost` (via `keytool`, fourni avec le JDK - voir
+`LocalTlsBootstrap`), et sert desormais tout son contenu en HTTPS sur le
+meme port. Ce certificat n'etant pas signe par une autorite reconnue, le
+navigateur affichera un avertissement de securite a la premiere visite
+("Votre connexion n'est pas privee" ou equivalent) : c'est attendu, il
+faut accepter de poursuivre ("Parametres avances" -> "Continuer vers
+localhost" dans Chrome, ou l'equivalent de votre navigateur). Cet
+avertissement ne concerne que la machine locale de l'utilisateur et ne
+revele rien a un tiers.
+
+**Activation obligatoire, en dehors de cette IHM** : une application de
+production nouvellement creee demarre inactive, et Enable Banking bloque
+alors toute l'API bancaire (y compris la simple liste des banques, pas
+seulement les donnees de compte - constate en conditions reelles).
+Il faut, une seule fois, lier un premier compte bancaire reel via le
+Control Panel Enable Banking lui-meme (bouton "Link accounts" sur la
+tuile de l'application, `https://enablebanking.com/cp/applications`) :
+ce n'est pas automatisable via l'API. Une fois ce premier compte lie,
+l'application passe active et le reste (liste des banques, connexion
+d'autres comptes) fonctionne depuis cette IHM.
 
 **Protocole reconstruit d'apres le CLI officiel Apache-2.0**
 `enablebanking/enablebanking-cli` (modules `auth.py`/`cp_client.py`) : la
@@ -113,8 +132,9 @@ format (PKCS#8), rien a faire.
 mvn spring-boot:run
 ```
 
-Puis ouvrir `http://localhost:8080` dans un navigateur et cliquer sur
-"Tester la connexion".
+Puis ouvrir `https://localhost:8080` dans un navigateur (accepter
+l'avertissement de securite du certificat auto-signe, voir plus haut) et
+cliquer sur "Tester la connexion".
 
 ## Resultat attendu
 
@@ -132,17 +152,22 @@ Une fois l'etape 1 validee, l'etape 2 ajoute le flux de consentement
 bancaire : liste des banques, redirection vers la banque, retour via un
 callback en loopback, puis recuperation des transactions.
 
-**Prealable obligatoire** : dans le Control Panel Enable Banking, ajouter
-`http://localhost:8080/callback` (ou l'URL correspondant a
-`ENABLEBANKING_REDIRECT_URL` si vous la surchargez) a la liste blanche des
-URL de redirection de votre application. Sans cette etape, Enable Banking
+**Prealable** : si vous etes passe par l'onboarding automatique (etape 0),
+`https://localhost:8080/callback` a deja ete enregistre en liste blanche
+a la creation de l'application - rien a faire. En configuration manuelle,
+ajoutez cette URL (ou celle correspondant a `ENABLEBANKING_REDIRECT_URL`
+si vous la surchargez) a la liste blanche des URL de redirection de votre
+application dans le Control Panel. Sans cette etape, Enable Banking
 refusera la demande d'autorisation.
 
-Le callback est expose par ce meme serveur Spring (port 8080) : pas de
-second serveur HTTP a gerer, c'est le choix le plus simple puisque
-l'application tourne deja en local a ce moment-la.
+**Rappel** : l'application doit aussi etre active (voir "Activation
+obligatoire" plus haut) - sinon, erreur 403 "Application is not active"
+des le premier appel, liste des banques comprise.
 
-### Deroule dans l'IHM (`http://localhost:8080`)
+Le callback est expose par ce meme serveur Spring, desormais en HTTPS sur
+le meme port (8080) : pas de second serveur a gerer.
+
+### Deroule dans l'IHM (`https://localhost:8080`)
 
 1. Indiquer le pays (FR par defaut) et cliquer sur "Lister les banques"
    (`GET /api/enable-banking/banks`) pour retrouver le nom exact tel que
