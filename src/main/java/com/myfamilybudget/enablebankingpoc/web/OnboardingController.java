@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.List;
 
 /**
@@ -91,6 +93,14 @@ public class OnboardingController {
                 ? "Application personnelle generee automatiquement par le POC MyFamilyBudget" : description;
         String effectiveGdprEmail = (gdprEmail == null || gdprEmail.isBlank())
                 ? onboardingService.signedInEmail() : gdprEmail;
+        // Enable Banking exige privacy_url/terms_url pour une application de
+        // production (champs affiches a l'utilisateur pendant le
+        // consentement bancaire) ; on sert nous-memes ces deux pages, sur la
+        // meme origine que redirect-url, pour ne rien demander a l'utilisateur.
+        String effectivePrivacyUrl = (privacyUrl == null || privacyUrl.isBlank())
+                ? legalUrl("/legal/privacy") : privacyUrl;
+        String effectiveTermsUrl = (termsUrl == null || termsUrl.isBlank())
+                ? legalUrl("/legal/terms") : termsUrl;
 
         try {
             String appId = onboardingService.registerApplication(
@@ -98,13 +108,45 @@ public class OnboardingController {
                     List.of(properties.getRedirectUrl()),
                     effectiveDescription,
                     effectiveGdprEmail,
-                    (privacyUrl == null || privacyUrl.isBlank()) ? null : privacyUrl,
-                    (termsUrl == null || termsUrl.isBlank()) ? null : termsUrl);
+                    effectivePrivacyUrl,
+                    effectiveTermsUrl);
             return ResponseEntity.ok("{\"applicationId\": " + jsonStringOrNull(appId) + "}");
         } catch (EnableBankingApiException e) {
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(errorJson(e.getMessage()));
         } catch (IllegalStateException e) {
             return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED).body(errorJson(e.getMessage()));
+        }
+    }
+
+    @GetMapping(value = "/legal/privacy", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> privacyPolicy() {
+        return ResponseEntity.ok(renderPage("Politique de confidentialite",
+                "Application personnelle et non commerciale, utilisee uniquement par son proprietaire "
+                        + "pour connecter son propre compte bancaire via Enable Banking depuis MyFamilyBudget. "
+                        + "Aucune donnee n'est transmise a un tiers autre qu'Enable Banking lui-meme, qui sert "
+                        + "d'intermediaire technique agree avec la banque concernee."));
+    }
+
+    @GetMapping(value = "/legal/terms", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> termsOfService() {
+        return ResponseEntity.ok(renderPage("Conditions d'utilisation",
+                "Application personnelle et non commerciale. Son utilisation se limite a la connexion, "
+                        + "par son proprietaire, de son propre compte bancaire via Enable Banking."));
+    }
+
+    /**
+     * Construit une URL sur la meme origine (schema/hote/port) que
+     * enablebanking.redirect-url, pour que privacy_url/terms_url restent
+     * coherentes avec elle sans configuration separee.
+     */
+    private String legalUrl(String path) {
+        try {
+            URI redirectUri = new URI(properties.getRedirectUrl());
+            return new URI(redirectUri.getScheme(), null, redirectUri.getHost(), redirectUri.getPort(), path, null, null)
+                    .toString();
+        } catch (URISyntaxException e) {
+            throw new IllegalStateException(
+                    "enablebanking.redirect-url n'est pas une URL valide : " + properties.getRedirectUrl(), e);
         }
     }
 
