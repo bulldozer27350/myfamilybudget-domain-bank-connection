@@ -10,6 +10,8 @@ import org.springframework.web.client.RestClientResponseException;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -146,6 +148,58 @@ public class EnableBankingClient {
         } catch (JsonProcessingException e) {
             return null;
         }
+    }
+
+    /**
+     * Compte expose par une session Enable Banking, au format attendu par
+     * MyFamilyBudget pour MYFAMILYBUDGET_ENABLE_BANKING_ACCOUNTS (voir
+     * bank-pointage-core, classe EnableBankingAccounts) :
+     * "libelle|uid;libelle2|uid2;...". Le libelle est l'IBAN quand Enable
+     * Banking le fournit (uniquement pour reference locale dans le .env,
+     * jamais transmis a un tiers), sinon un nom generique.
+     */
+    public record AccountSummary(String label, String uid) {
+        public String asConfigEntry() {
+            return label + "|" + uid;
+        }
+    }
+
+    /**
+     * Extrait tous les comptes exploitables de la reponse de POST
+     * /sessions, dans l'ordre renvoye par Enable Banking.
+     */
+    public List<AccountSummary> extractAccountSummaries(String sessionJson) {
+        List<AccountSummary> summaries = new ArrayList<>();
+        try {
+            JsonNode node = objectMapper.readTree(sessionJson);
+            JsonNode accounts = node.get("accounts");
+            if (accounts == null || !accounts.isArray()) {
+                return summaries;
+            }
+            int index = 1;
+            for (JsonNode account : accounts) {
+                JsonNode uidNode = account.get("uid");
+                if (uidNode == null || uidNode.asText().isBlank()) {
+                    continue;
+                }
+                summaries.add(new AccountSummary(labelFor(account, index), uidNode.asText()));
+                index++;
+            }
+        } catch (JsonProcessingException e) {
+            return summaries;
+        }
+        return summaries;
+    }
+
+    private String labelFor(JsonNode account, int index) {
+        JsonNode accountId = account.get("account_id");
+        if (accountId != null) {
+            JsonNode iban = accountId.get("iban");
+            if (iban != null && !iban.asText().isBlank()) {
+                return iban.asText();
+            }
+        }
+        return "Compte " + index;
     }
 
     /**

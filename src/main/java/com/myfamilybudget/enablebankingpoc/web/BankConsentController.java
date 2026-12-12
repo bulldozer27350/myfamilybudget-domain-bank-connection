@@ -12,7 +12,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Etape 2 du POC : flux de consentement bancaire complet, via redirection
@@ -126,20 +128,35 @@ public class BankConsentController {
 
         try {
             String sessionJson = client.exchangeCodeForSession(code);
-            String firstAccountUid = client.extractFirstAccountUid(sessionJson);
+            List<EnableBankingClient.AccountSummary> accounts = client.extractAccountSummaries(sessionJson);
 
-            if (firstAccountUid == null) {
+            if (accounts.isEmpty()) {
                 return ResponseEntity.ok(renderPage("Session creee, mais aucun compte exploitable",
                         "Reponse de POST /sessions :\n" + sessionJson));
             }
 
+            String firstAccountUid = accounts.get(0).uid();
             String transactionsJson = client.getTransactions(firstAccountUid);
+
+            String envAccounts = accounts.stream()
+                    .map(EnableBankingClient.AccountSummary::asConfigEntry)
+                    .collect(Collectors.joining(";"));
+            String envBlock = "MYFAMILYBUDGET_ENABLE_BANKING_APPLICATION_ID=" + nullToEmpty(properties.getApplicationId())
+                    + "\nMYFAMILYBUDGET_ENABLE_BANKING_ACCOUNTS=" + envAccounts;
+
             return ResponseEntity.ok(renderPage("Succes : transactions recuperees",
-                    "Reponse de POST /sessions :\n" + sessionJson
+                    "A copier dans le .env de MyFamilyBudget (ces valeurs sont liees a la session "
+                            + "qui vient d'etre creee ; un compte lie lors d'une session precedente "
+                            + "peut avoir un autre uid, perime depuis) :\n\n" + envBlock
+                            + "\n\n---\n\nReponse de POST /sessions :\n" + sessionJson
                             + "\n\nTransactions du compte " + firstAccountUid + " :\n" + transactionsJson));
         } catch (EnableBankingApiException e) {
             return ResponseEntity.ok(renderPage("Echec lors de l'echange ou de la recuperation", e.getMessage()));
         }
+    }
+
+    private String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 
     private String renderPage(String title, String body) {
