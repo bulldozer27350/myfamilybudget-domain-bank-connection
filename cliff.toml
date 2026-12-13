@@ -1,0 +1,59 @@
+# REL-040 : Configuration git-cliff pour CHANGELOG.md (Conventional Commits)
+
+[changelog]
+header = """
+# Changelog — Connexion bancaire
+
+Toutes les évolutions notables de ce dépôt sont documentées dans ce fichier,
+régénéré automatiquement par [git-cliff](https://git-cliff.org/) à partir des
+messages de commit ([Conventional Commits](https://www.conventionalcommits.org/fr/)).
+Pour le résumé rédigé à la main par version (type de release, rétro-compatibilité),
+voir `release-note.md`.
+
+"""
+body = """
+{% if version %}\
+## [{{ version | trim_start_matches(pat="v") }}] - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else %}\
+## [Non publié]
+{% endif %}\
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group }}
+{% for commit in commits %}
+- {% if commit.breaking %}**[Changement non rétrocompatible]** {% endif %}{{ commit.message | upper_first }} ({{ commit.id | truncate(length=7, end="") }})
+{% endfor %}
+{% endfor %}\n
+"""
+trim = true
+footer = """
+<!-- genere automatiquement par git-cliff, ne pas editer a la main -->
+"""
+
+[git]
+conventional_commits = true
+filter_unconventional = false
+protect_breaking_commits = true
+filter_commits = false
+tag_pattern = "v[0-9]*"
+topo_order = false
+sort_commits = "oldest"
+
+commit_preprocessors = [
+    { pattern = '(?s)\n.*', replace = "" },
+]
+
+commit_parsers = [
+    { message = "^Merge", skip = true },
+    { message = "^feat", group = "Ajouté" },
+    { message = "^fix", group = "Corrigé" },
+    { message = "^docs", group = "Documentation" },
+    { message = "^style", group = "Style" },
+    { message = "^refactor", group = "Modifié" },
+    { message = "^perf", group = "Performance" },
+    { message = "^test", group = "Tests" },
+    { message = "^build", group = "Build" },
+    { message = "^ci", group = "Intégration continue" },
+    { message = "^chore", group = "Divers" },
+    { message = "^revert", group = "Annulé" },
+    { message = ".*", group = "Autres" },
+]
