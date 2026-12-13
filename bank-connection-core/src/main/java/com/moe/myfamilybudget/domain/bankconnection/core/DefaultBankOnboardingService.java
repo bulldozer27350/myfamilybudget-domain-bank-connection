@@ -96,7 +96,12 @@ public class DefaultBankOnboardingService implements BankOnboardingService {
     }
 
     @Override
-    public String registerApplication(ApplicationRegistrationRequest request) {
+    public synchronized String registerApplication(ApplicationRegistrationRequest request) {
+        if (onboardingStore.hasApplication()) {
+            return onboardingStore.loadApplication()
+                    .map(data -> (String) data.get("appId"))
+                    .orElse(null);
+        }
         Map<String, Object> authData = onboardingStore.loadCpAuth()
                 .orElseThrow(() -> new IllegalStateException(
                         "Connectez-vous d'abord au Control Panel Enable Banking (lien reçu par email)."));
