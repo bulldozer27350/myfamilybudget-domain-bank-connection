@@ -1,0 +1,37 @@
+{
+  "repo": "Connexion bancaire",
+  "last_tag": null,
+  "suggestion": "minor",
+  "source": "japicmp",
+  "commit_based_guess": "minor",
+  "mismatch": false,
+  "modules": [
+    {
+      "module": "bank-connection-api",
+      "report": "present",
+      "verdict": "minor"
+    },
+    {
+      "module": "bank-connection-core",
+      "report": "present",
+      "verdict": "minor"
+    }
+  ],
+  "commits_since_last_tag": [
+    "ci(bank-connection): add CI, version suggestion, changelog and release workflow",
+    "feat(bank-connection): migrate POC to Maven multi-module domain silo (EB-01 to EB-03)",
+    "feat(onboarding): ecrire directement .env/secrets de MyFamilyBudget + corriger 2 bugs",
+    "feat(onboarding): persister automatiquement les comptes connectes",
+    "feat(onboarding): generer les lignes .env MyFamilyBudget sur la page de succes",
+    "feat(onboarding): ajouter un diagnostic de recuperation des transactions par UID",
+    "feat(onboarding): servir l'application en https via un certificat auto-signe local",
+    "fix(onboarding): fournir des URLs de confidentialite/CGU par defaut",
+    "fix(onboarding): utiliser le schema https pour l'URL de redirection enregistree aupres d'Enable Banking",
+    "fix(onboarding): utiliser localhost au lieu de 127.0.0.1 pour le callback de consentement bancaire",
+    "fix(onboarding): revérifier le statut dès que l'onglet redevient actif",
+    "fix(onboarding): utiliser localhost au lieu de 127.0.0.1 pour le callback de connexion au Control Panel",
+    "feat(onboarding): automatiser la creation du compte et de l'application Enable Banking depuis l'IHM",
+    "feat(consent): ajouter le flux de consentement bancaire via callback loopback",
+    "POC : test de connexion"
+  ]
+}
