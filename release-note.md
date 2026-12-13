@@ -14,7 +14,10 @@ Extraction du POC Enable Banking en silo Maven autonome (`bank-connection-api` e
 
 ### Changements par composant
 - **`bank-connection-api`** : contrats `BankOnboardingService`, `BankConsentService`, port `OnboardingStore` et modèles associés (`module-info.java` JPMS).
+  - Ajout de `BankOnboardingService.reset()` et `OnboardingStore.clear()` pour permettre de réinitialiser l'onboarding local (identifiants Control Panel, application, clé privée, comptes connectés).
 - **`bank-connection-core`** : implémentations Java pures (`DefaultBankOnboardingService`, `DefaultBankConsentService`, `ControlPanelClient`, `EnableBankingApiClient`, `FileOnboardingStore`, `KeyPairService`).
+  - `DefaultBankOnboardingService.reset()` efface les identifiants locaux via `FileOnboardingStore.clear()`.
+  - `DefaultBankOnboardingService.registerApplication(...)` est désormais synchronisé et idempotent : si une application est déjà enregistrée localement, son identifiant est retourné tel quel au lieu de recréer une application en double auprès d'Enable Banking.
 
 ### Rétro-compatibilité & Compatibilité binaire
-Première version du silo.
+Première version du silo. Les deux ajouts ci-dessus sont additifs (nouvelles méthodes d'interface, aucune signature existante modifiée) : le type de release reste **mineur**, conforme à la suggestion automatique (`version-suggestion.json`, source japicmp, aucun écart avec l'estimation par commits).
