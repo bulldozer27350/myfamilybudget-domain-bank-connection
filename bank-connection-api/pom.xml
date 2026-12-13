@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.moe.myfamilybudget</groupId>
+        <artifactId>domain-bank-connection</artifactId>
+        <version>${revision}</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>bank-connection-api</artifactId>
+    <packaging>jar</packaging>
+    <name>bank-connection-api</name>
+    <description>API du silo Connexion bancaire MyFamilyBudget (contrats, ports, modèles ; sans Spring ni JPA)</description>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>com.github.siom79.japicmp</groupId>
+                <artifactId>japicmp-maven-plugin</artifactId>
+                <configuration>
+                    <oldVersion>
+                        <dependency>
+                            <groupId>com.moe.myfamilybudget</groupId>
+                            <artifactId>bank-connection-api</artifactId>
+                            <version>RELEASE</version>
+                        </dependency>
+                    </oldVersion>
+                    <parameter>
+                        <ignoreMissingOldVersion>true</ignoreMissingOldVersion>
+                        <skipXmlReport>false</skipXmlReport>
+                    </parameter>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>japicmp</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>cmp</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

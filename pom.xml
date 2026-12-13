@@ -4,64 +4,150 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <parent>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.3.4</version>
-        <relativePath/>
-    </parent>
+    <groupId>com.moe.myfamilybudget</groupId>
+    <artifactId>domain-bank-connection</artifactId>
+    <version>${revision}</version>
+    <packaging>pom</packaging>
+    <name>domain-bank-connection</name>
+    <description>Silo Connexion bancaire Enable Banking MyFamilyBudget (API et Core) - Dépôt autonome</description>
 
-    <groupId>com.myfamilybudget</groupId>
-    <artifactId>enable-banking-connect-poc</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
-    <name>enable-banking-connect-poc</name>
-    <description>POC d'integration Enable Banking pour MyFamilyBudget</description>
+    <modules>
+        <module>bank-connection-api</module>
+        <module>bank-connection-core</module>
+    </modules>
 
     <properties>
+        <revision>0.1.0-SNAPSHOT</revision>
+
         <java.version>21</java.version>
-        <jjwt.version>0.12.6</jjwt.version>
+        <maven.compiler.release>21</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+        <!-- Version clé partagée via le BOM MyFamilyBudget -->
+        <myfamilybudget-bom.version>0.2.2-SNAPSHOT</myfamilybudget-bom.version>
+
+        <!-- Versions des plugins de build -->
+        <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
+        <maven-surefire-plugin.version>3.5.2</maven-surefire-plugin.version>
+        <maven-jar-plugin.version>3.4.2</maven-jar-plugin.version>
+        <japicmp-maven-plugin.version>0.23.1</japicmp-maven-plugin.version>
+        <flatten-maven-plugin.version>1.6.0</flatten-maven-plugin.version>
     </properties>
 
-    <dependencies>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
-        </dependency>
+    <repositories>
+        <repository>
+            <id>mfb-packages</id>
+            <name>GitHub Packages MyFamilyBudget (BOM)</name>
+            <url>https://maven.pkg.github.com/bulldozer27350/MyFamilyBudget</url>
+        </repository>
+        <repository>
+            <id>github</id>
+            <name>GitHub Packages Connexion bancaire (lecture)</name>
+            <url>https://maven.pkg.github.com/bulldozer27350/myfamilybudget-domain-bank-connection</url>
+        </repository>
+    </repositories>
 
-        <dependency>
-            <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt-api</artifactId>
-            <version>${jjwt.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt-impl</artifactId>
-            <version>${jjwt.version}</version>
-            <scope>runtime</scope>
-        </dependency>
-        <dependency>
-            <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt-jackson</artifactId>
-            <version>${jjwt.version}</version>
-            <scope>runtime</scope>
-        </dependency>
+    <dependencyManagement>
+        <dependencies>
+            <!-- BOM centralisé MyFamilyBudget -->
+            <dependency>
+                <groupId>com.moe.myfamilybudget</groupId>
+                <artifactId>myfamilybudget-bom</artifactId>
+                <version>${myfamilybudget-bom.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
 
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-    </dependencies>
+            <!-- Modules internes au silo Connexion bancaire -->
+            <dependency>
+                <groupId>com.moe.myfamilybudget</groupId>
+                <artifactId>bank-connection-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.moe.myfamilybudget</groupId>
+                <artifactId>bank-connection-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>${maven-compiler-plugin.version}</version>
+                    <configuration>
+                        <release>${maven.compiler.release}</release>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>${maven-surefire-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-jar-plugin</artifactId>
+                    <version>${maven-jar-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>com.github.siom79.japicmp</groupId>
+                    <artifactId>japicmp-maven-plugin</artifactId>
+                    <version>${japicmp-maven-plugin.version}</version>
+                    <configuration>
+                        <parameter>
+                            <onlyModified>true</onlyModified>
+                            <breakBuildOnBinaryIncompatibleModifications>true</breakBuildOnBinaryIncompatibleModifications>
+                            <ignoreMissingClasses>true</ignoreMissingClasses>
+                        </parameter>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+
         <plugins>
             <plugin>
-                <groupId>org.springframework.boot</groupId>
-                <artifactId>spring-boot-maven-plugin</artifactId>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>flatten-maven-plugin</artifactId>
+                <version>${flatten-maven-plugin.version}</version>
                 <configuration>
-                    <fork>false</fork>
+                    <flattenMode>resolveCiFriendliesOnly</flattenMode>
+                    <updatePomFile>true</updatePomFile>
                 </configuration>
+                <executions>
+                    <execution>
+                        <id>flatten</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>flatten</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>flatten.clean</id>
+                        <phase>clean</phase>
+                        <goals>
+                            <goal>clean</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
+
+    <distributionManagement>
+        <repository>
+            <id>github</id>
+            <name>GitHub Packages</name>
+            <url>https://maven.pkg.github.com/bulldozer27350/myfamilybudget-domain-bank-connection</url>
+        </repository>
+        <snapshotRepository>
+            <id>github</id>
+            <name>GitHub Packages Snapshots</name>
+            <url>https://maven.pkg.github.com/bulldozer27350/myfamilybudget-domain-bank-connection</url>
+        </snapshotRepository>
+    </distributionManagement>
 </project>
