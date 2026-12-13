@@ -18,6 +18,8 @@
     }
   ],
   "commits_since_last_tag": [
+    "docs(bank-connection): completer release-note.md avec le reset onboarding et le correctif anti-doublon",
+    "chore: met a jour version-suggestion.json (REL-050) [skip ci]",
     "fix(bank-connection): synchronize registerApplication to prevent duplicate apps",
     "feat(bank-connection): add onboarding reset support",
     "chore: met a jour version-suggestion.json (REL-050) [skip ci]",
