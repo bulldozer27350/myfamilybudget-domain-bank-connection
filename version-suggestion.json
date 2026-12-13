@@ -18,6 +18,9 @@
     }
   ],
   "commits_since_last_tag": [
+    "fix(bank-connection): synchronize registerApplication to prevent duplicate apps",
+    "feat(bank-connection): add onboarding reset support",
+    "chore: met a jour version-suggestion.json (REL-050) [skip ci]",
     "ci(bank-connection): add CI, version suggestion, changelog and release workflow",
     "feat(bank-connection): migrate POC to Maven multi-module domain silo (EB-01 to EB-03)",
     "feat(onboarding): ecrire directement .env/secrets de MyFamilyBudget + corriger 2 bugs",
