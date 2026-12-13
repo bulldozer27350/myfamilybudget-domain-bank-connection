@@ -19,4 +19,6 @@ public interface BankOnboardingService {
     String registerApplication(ApplicationRegistrationRequest request);
 
     BankConnectionCredentials resolveCredentials();
+
+    void reset();
 }

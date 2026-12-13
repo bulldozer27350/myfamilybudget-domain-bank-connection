@@ -150,6 +150,14 @@ public class FileOnboardingStore implements OnboardingStore {
         return baseDir;
     }
 
+    @Override
+    public void clear() throws IOException {
+        Files.deleteIfExists(cpAuthFile());
+        Files.deleteIfExists(applicationFile());
+        Files.deleteIfExists(privateKeyFile());
+        Files.deleteIfExists(accountsFile());
+    }
+
     private Optional<Map<String, Object>> readJsonMap(Path file) {
         try {
             if (!Files.exists(file)) {

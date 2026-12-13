@@ -34,4 +34,6 @@ public interface OnboardingStore {
     void saveAccounts(List<ConnectedAccount> accounts) throws IOException;
 
     List<ConnectedAccount> loadAccounts();
+
+    void clear() throws IOException;
 }

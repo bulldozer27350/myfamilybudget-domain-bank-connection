@@ -136,6 +136,17 @@ public class DefaultBankOnboardingService implements BankOnboardingService {
                         "Aucune application Enable Banking n'est configurée."));
     }
 
+    @Override
+    public void reset() {
+        this.pendingEmail = null;
+        try {
+            onboardingStore.clear();
+        } catch (IOException e) {
+            throw new BankConnectionException(
+                    "Impossible de réinitialiser les identifiants locaux : " + e.getMessage(), e);
+        }
+    }
+
     private String registerWithTokenRefresh(Map<String, Object> authData, Map<String, Object> appData) {
         String idToken = (String) authData.get("idToken");
         try {
