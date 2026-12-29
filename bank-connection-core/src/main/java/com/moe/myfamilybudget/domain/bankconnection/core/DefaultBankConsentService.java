@@ -5,6 +5,7 @@ import com.moe.myfamilybudget.domain.bankconnection.model.BankConnectionCredenti
 import com.moe.myfamilybudget.domain.bankconnection.model.BankConnectionException;
 import com.moe.myfamilybudget.domain.bankconnection.model.BankConsentResult;
 import com.moe.myfamilybudget.domain.bankconnection.model.ConnectedAccount;
+import com.moe.myfamilybudget.domain.bankconnection.model.LastAspspSelection;
 import com.moe.myfamilybudget.domain.bankconnection.port.OnboardingStore;
 import com.moe.myfamilybudget.domain.bankconnection.service.BankConsentService;
 import com.moe.myfamilybudget.domain.bankconnection.service.BankOnboardingService;
@@ -13,6 +14,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -82,6 +84,16 @@ public class DefaultBankConsentService implements BankConsentService {
                     "Comptes récupérés mais échec de l'enregistrement local : " + e.getMessage(), e);
         }
 
+        // Best-effort : sert uniquement au renouvellement en un clic (getLastAspsp), jamais à la
+        // validité du consentement lui-même. Un échec d'écriture ici ne doit jamais faire échouer un
+        // consentement par ailleurs réussi ; au pire, l'utilisateur repassera par la sélection manuelle
+        // de sa banque la prochaine fois.
+        try {
+            onboardingStore.saveLastAspsp(new LastAspspSelection(pending.aspspName(), pending.aspspCountry()));
+        } catch (IOException ignored) {
+            // Non bloquant : voir commentaire ci-dessus.
+        }
+
         BankConnectionCredentials credentials = onboardingService.resolveCredentials();
         String privateKeyPem = loadPrivateKeyPem(credentials);
 
@@ -96,6 +108,11 @@ public class DefaultBankConsentService implements BankConsentService {
     @Override
     public List<ConnectedAccount> getConnectedAccounts() {
         return onboardingStore.loadAccounts();
+    }
+
+    @Override
+    public Optional<LastAspspSelection> getLastAspsp() {
+        return onboardingStore.loadLastAspsp();
     }
 
     private String loadPrivateKeyPem(BankConnectionCredentials credentials) {

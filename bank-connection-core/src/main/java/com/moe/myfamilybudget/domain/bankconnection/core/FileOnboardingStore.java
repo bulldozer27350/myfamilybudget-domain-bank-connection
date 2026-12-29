@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.moe.myfamilybudget.domain.bankconnection.model.BankConnectionCredentials;
 import com.moe.myfamilybudget.domain.bankconnection.model.ConnectedAccount;
+import com.moe.myfamilybudget.domain.bankconnection.model.LastAspspSelection;
 import com.moe.myfamilybudget.domain.bankconnection.port.OnboardingStore;
 
 import java.io.IOException;
@@ -43,6 +44,10 @@ public class FileOnboardingStore implements OnboardingStore {
 
     private Path accountsFile() {
         return baseDir.resolve("accounts.json");
+    }
+
+    private Path lastAspspFile() {
+        return baseDir.resolve("last-aspsp.json");
     }
 
     @Override
@@ -146,6 +151,33 @@ public class FileOnboardingStore implements OnboardingStore {
         }
     }
 
+    @Override
+    public void saveLastAspsp(LastAspspSelection selection) throws IOException {
+        Files.createDirectories(baseDir);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("aspspName", selection.aspspName());
+        data.put("aspspCountry", selection.aspspCountry());
+        Files.writeString(
+                lastAspspFile(),
+                objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(data),
+                StandardCharsets.UTF_8);
+    }
+
+    @Override
+    public Optional<LastAspspSelection> loadLastAspsp() {
+        return readJsonMap(lastAspspFile()).map(data -> {
+            Object name = data.get("aspspName");
+            if (name == null || String.valueOf(name).isBlank()) {
+                return null;
+            }
+            Object country = data.get("aspspCountry");
+            String effectiveCountry = (country == null || String.valueOf(country).isBlank())
+                    ? "FR"
+                    : String.valueOf(country);
+            return new LastAspspSelection(String.valueOf(name), effectiveCountry);
+        });
+    }
+
     public Path baseDir() {
         return baseDir;
     }
@@ -156,6 +188,7 @@ public class FileOnboardingStore implements OnboardingStore {
         Files.deleteIfExists(applicationFile());
         Files.deleteIfExists(privateKeyFile());
         Files.deleteIfExists(accountsFile());
+        Files.deleteIfExists(lastAspspFile());
     }
 
     private Optional<Map<String, Object>> readJsonMap(Path file) {

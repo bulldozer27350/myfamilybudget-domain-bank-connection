@@ -2,6 +2,7 @@ package com.moe.myfamilybudget.domain.bankconnection.port;
 
 import com.moe.myfamilybudget.domain.bankconnection.model.BankConnectionCredentials;
 import com.moe.myfamilybudget.domain.bankconnection.model.ConnectedAccount;
+import com.moe.myfamilybudget.domain.bankconnection.model.LastAspspSelection;
 
 import java.io.IOException;
 import java.util.List;
@@ -34,6 +35,14 @@ public interface OnboardingStore {
     void saveAccounts(List<ConnectedAccount> accounts) throws IOException;
 
     List<ConnectedAccount> loadAccounts();
+
+    /**
+     * Mémorise la banque d'un consentement réussi, pour permettre un renouvellement en un clic
+     * (voir {@link LastAspspSelection}).
+     */
+    void saveLastAspsp(LastAspspSelection selection) throws IOException;
+
+    Optional<LastAspspSelection> loadLastAspsp();
 
     void clear() throws IOException;
 }
