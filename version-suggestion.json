@@ -3,8 +3,8 @@
   "last_tag": "v0.1.0",
   "suggestion": "minor",
   "source": "japicmp",
-  "commit_based_guess": "patch",
-  "mismatch": true,
+  "commit_based_guess": "minor",
+  "mismatch": false,
   "modules": [
     {
       "module": "bank-connection-api",
@@ -17,5 +17,10 @@
       "verdict": "minor"
     }
   ],
-  "commits_since_last_tag": []
+  "commits_since_last_tag": [
+    "feat(consentement): mémoriser la dernière banque pour un renouvellement en un clic",
+    "chore(release): ouvrir la 0.2.0-SNAPSHOT après la publication de la 0.1.0",
+    "docs: met a jour CHANGELOG.md (v0.1.0) [skip ci]",
+    "chore: met a jour version-suggestion.json (REL-050) [skip ci]"
+  ]
 }
